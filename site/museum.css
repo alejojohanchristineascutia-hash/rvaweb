@@ -23,6 +23,7 @@ p{margin:.45rem 0;line-height:1.45}
 .folded-map-icon i:nth-child(2){transform:skewY(18deg);border-left:0;border-right:0}
 .exhibits-icon{display:grid;width:1.15rem;height:1.15rem;grid-template-columns:repeat(2,1fr);gap:3px}
 .exhibits-icon i{border:1px solid currentColor;border-radius:1px}
+.hud nav select{height:2.8rem;pointer-events:auto}
 #lobby-button[hidden],#sound-toggle[hidden],#place-action[hidden],#tour-status[hidden],#voice-caption[hidden],#browse[hidden]{display:none}
 #tour-status{position:fixed;top:5.1rem;left:1rem;max-width:min(36rem,90vw);padding:.48rem .65rem;background:#202823ee;border:1px solid var(--line);pointer-events:none;font-size:.84rem}
 .mode-choices{display:flex;flex-wrap:wrap;gap:.47rem;align-items:center}
@@ -32,7 +33,7 @@ p{margin:.45rem 0;line-height:1.45}
 .touch-actions{display:grid;gap:.4rem}
 @media(max-width:560px){
   .hud{inset:.65rem .6rem auto;gap:.38rem;flex-wrap:wrap}
-  .hud>div,.hud button{padding:.43rem .56rem}
+  .hud>div,.hud button,.hud select{padding:.43rem .56rem}
   .hud h1{font-size:1.17rem}
   .hud nav{gap:.34rem;flex-wrap:wrap}
 }
@@ -190,3 +191,46 @@ dialog::backdrop{background:#12100cd4}
   #newsletter-book{width:100%}
 }
 @media(prefers-reduced-motion:reduce){#newsletter-book{transition:none}}
+
+#floor-plans {
+  display: grid;
+  gap: .75rem;
+  margin-bottom: 1.25rem;
+}
+.floor-plan {
+  padding: .75rem;
+  border: 1px solid var(--line);
+}
+.floor-plan h3 {
+  margin: 0 0 .6rem;
+}
+.floor-plan p {
+  margin: .4rem 0;
+  text-align: center;
+}
+.floor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .4rem;
+}
+.floor-stairs {
+  grid-area: 1 / 2 / 3 / 3;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  border: 1px dashed var(--line);
+  padding: .25rem;
+}
+.floor-grid button {
+  min-height: 3rem;
+  padding: .4rem;
+  overflow-wrap: anywhere;
+}
+.floor-grid button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+.floor-grid button[aria-current="location"] {
+  font-weight: bold;
+  text-decoration: underline;
+}

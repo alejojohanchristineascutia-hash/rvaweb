@@ -24,12 +24,48 @@ let returnToDirectory = false;
 
 byId("title").textContent = title;
 welcome.addEventListener("cancel", (event) => event.preventDefault());
+const mapRooms = [];
 for (const floor of [0, 1]) {
   const section = document.createElement("optgroup");
-  section.label = floor ? "Second floor · Mezzanine" : "Ground floor · Grand Lobby";
+  section.label = floor ? "Second Floor" : "Ground floor · Grand Lobby";
+  const plan = document.createElement("section");
+  plan.className = "floor-plan";
+  const heading = document.createElement("h3");
+  heading.textContent = section.label;
+  const grid = document.createElement("div");
+  grid.className = "floor-grid";
+  const stairs = document.createElement("span");
+  stairs.className = "floor-stairs";
+  stairs.textContent = floor ? "Grand Staircase ↓" : "Grand Staircase ↑";
+  grid.append(stairs);
   for (const [index, room] of rooms.entries()) {
-    if (room.placement.floor === floor) section.append(new Option(room.name, index));
+    if (room.placement.floor !== floor) continue;
+    section.append(new Option(room.name, index));
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = room.name;
+    button.style.gridColumn = room.placement.side < 0 ? "1" : "3";
+    button.style.gridRow = room.placement.z < 0 ? "1" : "2";
+    button.addEventListener("click", () => {
+      roomSelect.value = index;
+      renderDirectory();
+    });
+    mapRooms[index] = button;
+    grid.append(button);
   }
+  plan.append(heading);
+  if (!floor) {
+    const garden = document.createElement("p");
+    garden.textContent = "Rear Garden";
+    plan.append(garden);
+  }
+  plan.append(grid);
+  if (!floor) {
+    const entrance = document.createElement("p");
+    entrance.textContent = "Front Plaza · Entrance";
+    plan.append(entrance);
+  }
+  byId("floor-plans").append(plan);
   roomSelect.append(section);
 }
 roomSelect.addEventListener("change", renderDirectory);
@@ -41,6 +77,12 @@ function updateProgress() {
 }
 
 function renderDirectory() {
+  byId("directory-location").textContent = "You are here · " + currentLocation;
+  for (const [index, button] of mapRooms.entries()) {
+    button.setAttribute("aria-pressed", String(index === Number(roomSelect.value)));
+    if (index === currentRoom) button.setAttribute("aria-current", "location");
+    else button.removeAttribute("aria-current");
+  }
   const list = byId("exhibits");
   list.replaceChildren();
   const { id, items } = rooms[Number(roomSelect.value)];
@@ -138,7 +180,7 @@ function showMapFloor(floor) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.mapFloor) === floor));
   }
   const galleries = rooms.filter(room => room.placement.floor === floor).map(room => room.name);
-  const landmarks = floor ? "Mezzanine, grand staircase, and garden stairs." :
+  const landmarks = floor ? "Second Floor, grand staircase, and garden stairs." :
     "Front Plaza, Grand Lobby, grand staircase, reflecting pool, and Parol Pavilion.";
   byId("map-galleries").textContent = `${galleries.join(", ")}. ${landmarks}`;
   byId("map-location").textContent = `You are here: ${currentLocation} · ${visitor.floor ? "Second floor" : "Ground floor"}`;
@@ -188,6 +230,13 @@ try {
   byId("lobby-button").hidden = false;
   byId("map-button").hidden = false;
   byId("sound-toggle").hidden = false;
+  const timeSelect = byId("time-of-day");
+  timeSelect.value = "night";
+  timeSelect.hidden = false;
+  timeSelect.addEventListener("change", () => {
+    releaseMovement();
+    engine.setTimeOfDay(timeSelect.value);
+  });
   byId("sound-toggle").addEventListener("click", () => engine.toggleSound());
   byId("enter").disabled = false;
   byId("visit").disabled = false;
@@ -488,7 +537,7 @@ function createGallery(THREE) {
     return visitor;
   }
 
-  function animateVisitors(dt, crowd) {
+  function animateVisitors(dt, crowd, wander = false) {
     for (const visitor of crowd) {
       const { group, legs, arms, route, speed } = visitor;
       const point = route[visitor.next];
@@ -506,7 +555,15 @@ function createGallery(THREE) {
           visitor.pause = point.pause ?? 0;
           visitor.face = point.face;
           const reached = visitor.next;
-          visitor.next = (visitor.next + 1) % route.length;
+          if (wander) {
+            // Reverse along an existing segment so a new direction stays within the route.
+            const direction = visitor.direction ?? 1;
+            visitor.direction = Math.random() < .25 ? -direction : direction;
+            visitor.pause *= .65 + Math.random() * .9;
+            visitor.next = (reached + visitor.direction + route.length) % route.length;
+          } else {
+            visitor.next = (reached + 1) % route.length;
+          }
           visitor.onWaypoint?.(reached);
         } else {
           group.position.x += dx * step / distance;
@@ -849,7 +906,7 @@ function createGallery(THREE) {
     targets = wing.targets;
     textureQueue = wing.textureQueue;
     furnishRoom(room, look);
-    const returnSign = label(floor ? "Mezzanine" : "Grand Lobby", 2.61, .33, roomGroup, 43);
+    const returnSign = label(floor ? "Second Floor" : "Grand Lobby", 2.61, .33, roomGroup, 43);
     returnSign.position.set(0, 3.78, -.23);
     returnSign.rotation.y = Math.PI;
     displayGallery(wing, room, look);
@@ -1065,7 +1122,6 @@ function createGallery(THREE) {
     );
     sky.frustumCulled = false;
     sky.renderOrder = -10;
-    scene.add(sky);
     return sky;
   }
 
@@ -1296,7 +1352,11 @@ function createGallery(THREE) {
       if(face < 0 && y === 6.88) {
         box(28.27,.24,.63,-2.865,y,z,outdoorStone,parent);
         box(3.03,.24,.63,15.57,y,z,outdoorStone,parent);
-      } else box(2 * hallX + .38, .24, .63, 0, y, z, y === 10.53 ? carvedWood : outdoorStone, parent);
+      } else {
+        const depth = face > 0 ? .32 : .63;
+        const trimZ = face > 0 ? z + .155 : z;
+        box(2 * hallX + .38, .24, depth, 0, y, trimZ, y === 10.53 ? carvedWood : outdoorStone, parent);
+      }
     }
     const exteriorSign = label(face > 0 ? title : "Hardin ng Museo", face > 0 ? 8.75 : 5.35, .75, parent, 55);
     exteriorSign.position.set(0, face > 0 ? 10.28 : 5.58, z + face * .245);
@@ -1313,9 +1373,10 @@ function createGallery(THREE) {
       box(1.02, .28, .96, x, 6.03, hallZ + 4.25, outdoorStone, parent);
       parkBlocks.push({ x, z: hallZ + 4.25, rx: .78, rz: .78 });
     }
-    const portico = box(14.2, .41, 5.6, 0, 6.33, hallZ + 2.25, outdoorStone, parent);
+    // All porch roof pieces terminate inside the exterior wall.
+    const portico = box(14.2, .41, 5.05, 0, 6.33, hallZ + 2.525, outdoorStone, parent);
     portico.castShadow = true;
-    box(14.6, .16, 5.96, 0, 6.59, hallZ + 2.25, carvedWood, parent);
+    box(14.6, .16, 5.23, 0, 6.59, hallZ + 2.615, carvedWood, parent);
     const pediment = new THREE.Shape();
     pediment.moveTo(-7.46, 0); pediment.lineTo(7.46, 0); pediment.lineTo(0, 2.55); pediment.closePath();
     const gable = addMesh(new THREE.ExtrudeGeometry(pediment, { depth: .32, bevelEnabled: false }),
@@ -1323,7 +1384,7 @@ function createGallery(THREE) {
     gable.position.set(0, 6.59, hallZ + 4.75);
     const roofSpan = Math.hypot(7.52, 2.6);
     for (const side of [-1, 1]) {
-      const roof = dress(box(roofSpan, .24, 6.13, side * 3.75, 7.96, hallZ + 2.26, 0x7c5046, parent), "roof", 3, 2);
+      const roof = dress(box(roofSpan, .24, 5.325, side * 3.75, 7.96, hallZ + 2.6625, 0x7c5046, parent), "roof", 3, 2);
       roof.rotation.z = -side * Math.atan2(2.6, 7.52);
     }
     const rosette = addMesh(new THREE.TorusGeometry(.55, .059, 9, 24), brass, parent, true);
@@ -1347,7 +1408,7 @@ function createGallery(THREE) {
     }
   }
 
-  function makeParol(parent, x, y, z, size, color, points = 5) {
+  function parolShape(points) {
     const shape = new THREE.Shape();
     for (let i = 0; i < points * 2; i++) {
       const a = Math.PI / 2 + i * Math.PI / points, r = i % 2 ? .44 : 1;
@@ -1355,6 +1416,11 @@ function createGallery(THREE) {
       if (i === 0) shape.moveTo(px, py); else shape.lineTo(px, py);
     }
     shape.closePath();
+    return shape;
+  }
+
+  function makeParol(parent, x, y, z, size, color, points = 5) {
+    const shape = parolShape(points);
     const star = new THREE.Group();
     star.position.set(x, y, z);
     star.scale.setScalar(size);
@@ -1528,9 +1594,38 @@ function createGallery(THREE) {
     roof.position.set(x, 4.85, z);
     dress(roof, "roof", 4, 3);
     roof.castShadow = true;
-    const pendant = makeParol(warmObjects, x, 2.98, z, .64, 0xffaa56);
+    box(.035, .45, .035, x, 3.9, z, carvedWood, parent);
+    const pendant = makeParol(warmObjects, x, 3.05, z, .74, 0xffaa56);
     pendant.rotation.y = .33;
     lightMarker(parent, x, 3.3, z, 16, 45);
+  }
+
+  function plazaInlay(parent) {
+    const inlay = new THREE.Group();
+    inlay.position.set(0, .018, 30.1);
+    inlay.rotation.x = -Math.PI / 2;
+    parent.add(inlay);
+    const stone = addMesh(new THREE.CircleGeometry(3.05, 10), 0xb6a184, inlay, true);
+    stone.receiveShadow = true;
+    const border = addMesh(new THREE.RingGeometry(2.78, 2.87, 10), 0x63493c, inlay, true);
+    border.position.z = .004;
+    const star = addMesh(new THREE.ShapeGeometry(parolShape(5)), 0x965a48, inlay, true);
+    star.scale.setScalar(2.5);
+    star.position.z = .006;
+    const center = addMesh(new THREE.ShapeGeometry(parolShape(5)), 0xe2c995, inlay, true);
+    center.scale.setScalar(2.15);
+    center.position.z = .008;
+    const elevation = groundLevel(inlay.position.x, inlay.position.z);
+    for (const mesh of inlay.children) {
+      const vertices = mesh.geometry.attributes.position;
+      for (let i = 0; i < vertices.count; i++) {
+        const x = inlay.position.x + vertices.getX(i) * mesh.scale.x;
+        const z = inlay.position.z - vertices.getY(i) * mesh.scale.y;
+        vertices.setZ(i, (groundLevel(x, z) - elevation) / mesh.scale.z);
+      }
+      mesh.geometry.computeVertexNormals();
+      mesh.geometry.computeBoundingSphere();
+    }
   }
 
   function buildPark() {
@@ -1564,6 +1659,24 @@ function createGallery(THREE) {
       for (const z of [-19.6, -25.2, -36.5, -43.6]) placeBollard(garden, side * 8.3, z);
       for (const z of [23.9, 33.2, 43.45]) placeLamppost(garden, side * 6.08, z, z === 33.2);
       for (const z of [-24.4, -41.6]) placeLamppost(garden, side * 9.28, z);
+    }
+
+    plazaInlay(garden);
+    for (const side of [-1, 1]) {
+      gardenBed(garden, side * 13.85, 36.75, 2.55);
+      gardenBench(garden, side * 8.85, 38.75, -side * Math.PI / 2, true);
+    }
+
+    paving(garden, "plaza", 10.0, 5.8, 12.7, -.004, 40.2, 2.05);
+    for (const z of [37.65, 42.7]) placeBollard(garden, 8.35, z);
+    lightMarker(garden, 12.3, 1.55, 40.15, 9, 25);
+
+    // Recess the shaded seats to the west, leaving the pavilion side open.
+    for (const z of [-29.8, -37.8]) {
+      paving(garden, "plaza", 3.4, 3.5, -14.25, -.017, z, 2);
+      gardenBench(garden, -14.75, z, Math.PI / 2, true);
+      gardenTree(garden, -17.2, z - .8, .87);
+      placeBollard(garden, -13.6, z - 1.35);
     }
 
     createPool(garden, 0, -32.1);
@@ -1635,27 +1748,55 @@ function createGallery(THREE) {
     return { surface: path, y: groundLevel(x,z) + (bridge ? .39 : 0) };
   }
 
-  function lightChristmasNight() {
-    scene.fog.color.set(0x253449);
-    scene.fog.density=.0097;
-    ambient.color.set(0x96afd5);
-    ambient.groundColor.set(0x8f6951);
-    ambient.intensity=1.13;
-    fill.color.set(0x9cb5e5);
-    fill.intensity=1.30;
-    fill.position.set(18,29,-20);
-    for(const {glowBody} of lamps)glowBody.material.emissiveIntensity=1.65;
-    for(const {light,intensity} of siteLights)light.intensity=intensity;
-    renderer.shadowMap.needsUpdate=true;
+  const lighting = {
+    day: {
+      sky: 0xb6d5ed, fog: 0xc8dce9, density: .0055,
+      ambient: 0xe3edff, ground: 0xb9a38b, ambientIntensity: 1.55,
+      sun: 0xffd5a0, sunIntensity: 1.7, position: [-34, 25, 19],
+    },
+    noon: {
+      sky: 0x8fc9ec, fog: 0xc2dceb, density: .0035,
+      ambient: 0xe9f6ff, ground: 0xc3b5a1, ambientIntensity: 1.8,
+      sun: 0xfff3dc, sunIntensity: 2.15, position: [-8, 57, 10],
+    },
+    night: {
+      sky: 0x253449, fog: 0x253449, density: .0097,
+      ambient: 0x96afd5, ground: 0x8f6951, ambientIntensity: 1.13,
+      sun: 0x9cb5e5, sunIntensity: 1.30, position: [18, 29, -20],
+    },
+  };
+
+  function setTimeOfDay(time) {
+    const preset = lighting[time];
+    const night = time === "night";
+    scene.background.set(preset.sky);
+    scene.fog.color.set(preset.fog);
+    scene.fog.density = preset.density;
+    skyNight.visible = night;
+    ambient.color.set(preset.ambient);
+    ambient.groundColor.set(preset.ground);
+    ambient.intensity = preset.ambientIntensity;
+    fill.color.set(preset.sun);
+    fill.intensity = preset.sunIntensity;
+    fill.position.set(...preset.position);
+    for (const { glowBody } of lamps) glowBody.material.emissiveIntensity = night ? 1.65 : .25;
+    for (const { light, intensity } of siteLights) light.intensity = night ? intensity : intensity * .2;
+    renderer.shadowMap.needsUpdate = true;
   }
 
   function animatePark(dt) {
     if (!reduceMotion.matches) worldTime += dt;
-    for (const { group, baseX, baseY, baseZ, phase, rate } of lanterns) {
-      const oscillation = worldTime * rate + phase;
-      group.position.set(baseX + Math.sin(oscillation) * 1.34, baseY + Math.sin(oscillation * .78) * .73,
-        baseZ + Math.cos(oscillation * .9) * .87);
-      group.rotation.set(.05 * Math.cos(oscillation), oscillation * .45, Math.sin(oscillation) * .08);
+    for (const { group, baseX, baseY, baseZ, phase, rate, heading, reach } of lanterns) {
+      const drift = worldTime * rate + phase;
+      const along = Math.sin(drift) * reach;
+      const across = Math.sin(drift * .67 + heading) * reach * .42;
+      group.position.set(
+        baseX + along * Math.cos(heading) - across * Math.sin(heading),
+        baseY + Math.sin(drift * .75 + phase) * 2.0,
+        baseZ + along * Math.sin(heading) + across * Math.cos(heading)
+      );
+      group.rotation.set(.09 * Math.cos(drift), heading + .36 * Math.sin(drift * .8),
+        .13 * Math.sin(drift));
     }
     if (water) water.material.uniforms.time.value = worldTime;
     for (const { x, z, jet, drops } of poolRings) {
@@ -1672,7 +1813,7 @@ function createGallery(THREE) {
   }
 
   function buildEnvironment() {
-    createSky();
+    skyNight.add(createSky());
     createStars(skyNight);
     const moon = addMesh(new THREE.SphereGeometry(3.6, 21, 16), 0xffecd0, skyNight);
     moon.position.set(53, 48, -93);
@@ -2312,7 +2453,7 @@ function createGallery(THREE) {
   function buildFestival(parent) {
     karinderya(parent,-16.5,32.9,"red","bumbong","Puto Bumbong");
     karinderya(parent,16.35,29.0,"green","kakanin","Mga Kakanin");
-    karinderya(parent,17.85,38.75,"red","bibingka","Bibingka sa Uling");
+    karinderya(parent,16.65,40.45,"red","bibingka","Bibingka sa Uling",-Math.PI / 2);
     haranaCorner(parent);
     for(const side of [-1,1]) {
       const z=25.05;
@@ -2499,7 +2640,13 @@ function createGallery(THREE) {
       center.position.z=.025;
       group.add(star,rim,center);
       glow(group,color,0,.09,0,3.8,.35);
-      lanterns.push({group,category,baseX,baseY,baseZ,phase:rng()*6.283,rate:.17+rng()*.25});
+      lanterns.push({
+        group, baseX, baseY, baseZ,
+        phase: rng() * Math.PI * 2,
+        rate: .08 + rng() * .12,
+        heading: Math.random() * Math.PI * 2,
+        reach: 2.2 + rng() * 3.0,
+      });
     }
 
     for(let index=0;index<48;index++) {
@@ -2509,7 +2656,7 @@ function createGallery(THREE) {
     }
   }
 
-  const lobbyFurniture = { x: 9.15, z: 6.35, halfWidth: 1.75, halfDepth: 1.16 };
+  const lobbyFurniture = { x: 12.65, z: 4.55, halfWidth: 1.94, halfDepth: 1.22 };
 
   function stoneTriangle(parent, points, color) {
     const shape = new THREE.Shape();
@@ -2579,10 +2726,40 @@ function createGallery(THREE) {
     }
   }
 
+  function lobbyMaterialsDisplay(parent) {
+    const x = 13.15, z = 8.65;
+    const display = new THREE.Group();
+    display.position.set(x, 0, z);
+    parent.add(display);
+
+    dress(box(1.55, .87, .77, 0, .435, 0, carvedWood, display), "timber", 2, 1);
+    dress(box(1.24, .52, .035, 0, .49, .396, shell, display), "weave", 2, 1);
+    box(1.66, .10, .86, 0, .89, 0, walnut, display);
+    box(.055, .59, .07, -.73, 1.19, -.29, walnut, display);
+    box(.055, .59, .07, .73, 1.19, -.29, walnut, display);
+    box(1.51, .06, .07, 0, 1.49, -.29, brass, display);
+
+    shadeScreen(display, -.36, 1.16, -.08, .58, .39, 1, true);
+    const pattern = makeParol(display, .36, 1.19, -.05, .22, 0xd69c58);
+    pattern.rotation.y = -.08;
+
+    const plaque = label("Capiz & Parol", 1.22, .23, display, 39);
+    plaque.position.set(0, .78, .438);
+    const target = new THREE.Mesh(new THREE.BoxGeometry(1.68, 1.52, .90),
+      new THREE.MeshBasicMaterial({ visible: false }));
+    target.position.y = .76;
+    interactiveObject(display, target, "Explore Capiz & Parol", () => takePlace(
+      "Capiz & Parol",
+      "Look at the window sample beside the lantern. Thin panes of capiz shell soften the light in traditional windows. A parol uses a frame and a translucent covering to give light a recognizable star shape. Look for the same glow in the lobby screen and the lanterns above the staircase."
+    ));
+    markFixture(lobbyFixtures, x, z, 1.66, .86);
+  }
+
   function detailLobby(parent) {
     lobbyInlay(parent);
     lobbyConsole(parent,-6.26,4.73);
     lobbyConsole(parent,6.26,4.73);
+    lobbyMaterialsDisplay(parent);
     lobbyColumnWash(parent);
   }
 
@@ -2601,7 +2778,7 @@ function createGallery(THREE) {
 
       const chair = new THREE.Group();
       chair.position.set(side * 1.08, 0, -.10);
-      chair.rotation.y = -side * .18;
+      chair.rotation.y = -side * .36;
       nook.add(chair);
       box(.95, .119, .89, 0, .481, 0, wood, chair);
       dress(box(.78, .045, .72, 0, .548, .015, cane, chair), "weave", 1, 1);
@@ -2623,6 +2800,9 @@ function createGallery(THREE) {
     ], 16), 0x996347, nook, true);
     vase.position.set(0, .665, .31);
     cylinder(.069, .069, .012, 0x4a3327, nook).position.set(0, .965, .31);
+    const catalogue = box(.22, .023, .29, -.16, .676, .46, 0x6c392f, nook);
+    catalogue.rotation.y = -.24;
+    lightMarker(parent, lobbyFurniture.x, 2.55, lobbyFurniture.z + .6, 6, 12);
     shadeScreen(nook, 0, 2.20, -.90, 2.90, .94, 1, true);
     for (const side of [-1, 1]) {
       box(.105, 2.75, .112, side * 1.57, 1.41, -.96, wood, nook);
@@ -2770,15 +2950,33 @@ function createGallery(THREE) {
       }
     }
     lightMarker(lobby, 0, 8.8, chandelierZ, 23, 79);
+
+    for (const [x, y, z, size, color] of [
+      [-1.55, 9.15, .55, .48, 0xe9a758],
+      [0, 8.38, 1.15, .71, 0xffbb60],
+      [1.48, 8.86, .34, .50, 0xd97f4e],
+    ]) {
+      const cordStart = y + size;
+      cylinder(.012, .012, top - cordStart, walnut, lobby)
+        .position.set(x, (top + cordStart) / 2, z);
+      const lantern = makeParol(lobby, x, y, z, size, color);
+      lantern.rotation.y = x * .18;
+    }
+
+    // Pick out a standing area behind the south rail without obstructing the balcony.
+    const overlook = addMesh(new THREE.PlaneGeometry(3.6, 1.30), 0xbfa37e, lobby, true);
+    overlook.rotation.x = -Math.PI / 2;
+    overlook.position.set(0, upperY + .018, 9.42);
+    dress(overlook, "weave", 3, 1);
     lightMarker(lobby, 0, 8.8, -5.6, 24, 69);
 
     box(9.6, 2.5, .12, 0, 8.42, -hallZ + .25, green);
     const titleSign = label(title, 8.85, .92, lobby, 63);
     titleSign.position.set(0, 8.59, -hallZ + .327);
-    const mezzanineSign = label("Mezzanine", 3.9, .48, lobby, 49);
-    mezzanineSign.position.set(0, 7.62, -hallZ + .33);
+    const secondFloorSign = label("Second Floor", 3.9, .48, lobby, 49);
+    secondFloorSign.position.set(0, 7.62, -hallZ + .33);
     const lobbySign = label("Grand Lobby", 5.3, .63, lobby, 57);
-    lobbySign.position.set(0, 6.82, hallZ - .244);
+    lobbySign.position.set(-6.65, 4.75, hallZ - .244);
     lobbySign.rotation.y = Math.PI;
 
     furnishLobby(lobby);
@@ -2857,7 +3055,7 @@ function createGallery(THREE) {
     surface = place.surface;
     const room = place.wing?.index ?? -1;
     const places = {
-      plaza: "Front Plaza", garden: "Rear Garden", upper: "Mezzanine", stairs: "Grand Staircase",
+      plaza: "Front Plaza", garden: "Rear Garden", upper: "Second Floor", stairs: "Grand Staircase",
       balcony: "Garden Balcony", "garden-stairs": "Garden Staircase", "covered-walk": "Covered Walk",
     };
     const location = rooms[room]?.name ?? places[surface] ?? "Grand Lobby";
@@ -3114,7 +3312,7 @@ function createGallery(THREE) {
   byId("launch-parol").addEventListener("click", launchWorkshopParol);
   camera.position.set(0, groundLevel(0,47.25) + 1.67, 47.25);
   pitch = .065;
-  lightChristmasNight();
+  setTimeOfDay("night");
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), .04);
     if (!modalOpen()) {
@@ -3124,11 +3322,11 @@ function createGallery(THREE) {
       walk(dt);
       updateRoute();
       if (!reduceMotion.matches) {
-        animateVisitors(dt, lobbyVisitors);
-        animateVisitors(dt, gardenVisitors);
+        animateVisitors(dt, lobbyVisitors, true);
+        animateVisitors(dt, gardenVisitors, true);
         for (const wing of wings) {
           if (wing.index === currentRoom || Math.hypot(camera.position.x - wing.side * hallX,
-              camera.position.z - wing.z) < 12.4) animateVisitors(dt, wing.visitors);
+              camera.position.z - wing.z) < 12.4) animateVisitors(dt, wing.visitors, true);
         }
       }
     }
@@ -3150,7 +3348,7 @@ function createGallery(THREE) {
   };
   const drawMap = (canvas, floor, visitor) => drawMuseumMap(canvas, mapLayout, floor, visitor);
   return {
-    loadRoom, position, guideTo, stopControls, startSound, drawMap,
+    loadRoom, position, guideTo, stopControls, startSound, drawMap, setTimeOfDay,
     isSoundEnabled: () => soundEnabled, toggleSound: () => setSound(!soundEnabled),
   };
 }

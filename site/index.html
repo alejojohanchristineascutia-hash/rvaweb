@@ -11,6 +11,11 @@
 <header class="hud">
   <div><h1 id="title">3D Museum</h1><p id="progress"></p></div>
   <nav aria-label="Museum navigation">
+    <select id="time-of-day" aria-label="Time of day" hidden>
+      <option value="day">Day</option>
+      <option value="noon">Noon</option>
+      <option value="night" selected>Night</option>
+    </select>
     <button id="sound-toggle" type="button" aria-label="Audio" aria-pressed="false" title="Enable audio" hidden>
       <span class="hud-icon audio-icon" aria-hidden="true">♪</span>
     </button>
@@ -92,9 +97,11 @@
 </dialog>
 <dialog id="directory" aria-labelledby="directory-title">
   <div class="dialog-bar">
-    <h2 id="directory-title">Exhibits</h2>
+    <h2 id="directory-title">Map &amp; exhibits</h2>
     <button data-close aria-label="Close exhibits">Close</button>
   </div>
+  <p id="directory-location"></p>
+  <div id="floor-plans"></div>
   <div class="exhibit-picker">
     <label for="rooms">Gallery</label>
     <select id="rooms"></select>
