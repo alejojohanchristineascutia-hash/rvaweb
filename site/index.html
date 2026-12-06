@@ -11,6 +11,11 @@
 <header class="hud">
   <div><h1 id="title">3D Museum</h1><p id="progress"></p></div>
   <nav aria-label="Museum navigation">
+    <select id="time-of-day" aria-label="Time of day" hidden>
+      <option value="day">Day</option>
+      <option value="noon">Noon</option>
+      <option value="night" selected>Night</option>
+    </select>
     <button id="sound-toggle" aria-pressed="false" hidden>Audio off</button>
     <button id="lobby-button" hidden>Lobby</button>
     <button id="directory-button" disabled>Exhibits</button>

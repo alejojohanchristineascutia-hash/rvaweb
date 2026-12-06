@@ -126,6 +126,13 @@ try {
   engine = createGallery(THREE);
   byId("lobby-button").hidden = false;
   byId("sound-toggle").hidden = false;
+  const timeSelect = byId("time-of-day");
+  timeSelect.value = "night";
+  timeSelect.hidden = false;
+  timeSelect.addEventListener("change", () => {
+    releaseMovement();
+    engine.setTimeOfDay(timeSelect.value);
+  });
   byId("sound-toggle").addEventListener("click", () => engine.toggleSound());
   byId("enter").disabled = false;
   byId("visit").disabled = false;
@@ -1500,18 +1507,40 @@ function createGallery(THREE) {
     return { surface: path, y: groundLevel(x,z) + (bridge ? .39 : 0) };
   }
 
-  function lightChristmasNight() {
-    scene.fog.color.set(0x253449);
-    scene.fog.density=.0097;
-    ambient.color.set(0x96afd5);
-    ambient.groundColor.set(0x8f6951);
-    ambient.intensity=1.13;
-    fill.color.set(0x9cb5e5);
-    fill.intensity=1.30;
-    fill.position.set(18,29,-20);
-    for(const {glowBody} of lamps)glowBody.material.emissiveIntensity=1.65;
-    for(const {light,intensity} of siteLights)light.intensity=intensity;
-    renderer.shadowMap.needsUpdate=true;
+  const lighting = {
+    day: {
+      sky: 0xb6d5ed, fog: 0xc8dce9, density: .0055,
+      ambient: 0xe3edff, ground: 0xb9a38b, ambientIntensity: 1.55,
+      sun: 0xffd5a0, sunIntensity: 1.7, position: [-34, 25, 19],
+    },
+    noon: {
+      sky: 0x8fc9ec, fog: 0xc2dceb, density: .0035,
+      ambient: 0xe9f6ff, ground: 0xc3b5a1, ambientIntensity: 1.8,
+      sun: 0xfff3dc, sunIntensity: 2.15, position: [-8, 57, 10],
+    },
+    night: {
+      sky: 0x253449, fog: 0x253449, density: .0097,
+      ambient: 0x96afd5, ground: 0x8f6951, ambientIntensity: 1.13,
+      sun: 0x9cb5e5, sunIntensity: 1.30, position: [18, 29, -20],
+    },
+  };
+
+  function setTimeOfDay(time) {
+    const preset = lighting[time];
+    const night = time === "night";
+    scene.background.set(preset.sky);
+    scene.fog.color.set(preset.fog);
+    scene.fog.density = preset.density;
+    skyNight.visible = night;
+    ambient.color.set(preset.ambient);
+    ambient.groundColor.set(preset.ground);
+    ambient.intensity = preset.ambientIntensity;
+    fill.color.set(preset.sun);
+    fill.intensity = preset.sunIntensity;
+    fill.position.set(...preset.position);
+    for (const { glowBody } of lamps) glowBody.material.emissiveIntensity = night ? 1.65 : .25;
+    for (const { light, intensity } of siteLights) light.intensity = night ? intensity : intensity * .2;
+    renderer.shadowMap.needsUpdate = true;
   }
 
   function animatePark(dt) {
@@ -1537,7 +1566,7 @@ function createGallery(THREE) {
   }
 
   function buildEnvironment() {
-    createSky();
+    skyNight.add(createSky());
     createStars(skyNight);
     const moon = addMesh(new THREE.SphereGeometry(3.6, 21, 16), 0xffecd0, skyNight);
     moon.position.set(53, 48, -93);
@@ -2917,7 +2946,7 @@ function createGallery(THREE) {
   byId("launch-parol").addEventListener("click", launchWorkshopParol);
   camera.position.set(0, groundLevel(0,47.25) + 1.67, 47.25);
   pitch = .065;
-  lightChristmasNight();
+  setTimeOfDay("night");
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), .04);
     if (!modalOpen()) {
@@ -2946,5 +2975,5 @@ function createGallery(THREE) {
     }
     renderer.render(scene, camera);
   });
-  return { loadRoom, lock, startSound, toggleSound: () => setSound(!soundEnabled) };
+  return { loadRoom, lock, startSound, setTimeOfDay, toggleSound: () => setSound(!soundEnabled) };
 }

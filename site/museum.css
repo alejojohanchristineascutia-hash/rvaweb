@@ -13,7 +13,7 @@ p{margin:.45rem 0;line-height:1.45}
 .hud{position:fixed;inset:1rem 1rem auto;display:flex;justify-content:space-between;align-items:flex-start;gap:.65rem;pointer-events:none}
 .hud>div,.hud button,#guide,#prompt{background:#202823ee;border:1px solid var(--line);border-radius:3px;padding:.6rem .9rem}
 .hud nav{display:flex;gap:.42rem}
-.hud button{pointer-events:auto}
+.hud button,.hud select{pointer-events:auto}
 #lobby-button[hidden],#sound-toggle[hidden],#place-action[hidden],#tour-status[hidden],#voice-caption[hidden],#browse[hidden]{display:none}
 #tour-status{position:fixed;top:5.1rem;left:1rem;max-width:min(36rem,90vw);padding:.48rem .65rem;background:#202823ee;border:1px solid var(--line);pointer-events:none;font-size:.84rem}
 .mode-choices{display:flex;flex-wrap:wrap;gap:.47rem;align-items:center}
@@ -23,7 +23,7 @@ p{margin:.45rem 0;line-height:1.45}
 .touch-actions{display:grid;gap:.4rem}
 @media(max-width:560px){
   .hud{inset:.65rem .6rem auto;gap:.38rem;flex-wrap:wrap}
-  .hud>div,.hud button{padding:.43rem .56rem}
+  .hud>div,.hud button,.hud select{padding:.43rem .56rem}
   .hud h1{font-size:1.17rem}
   .hud nav{gap:.34rem;flex-wrap:wrap}
 }
