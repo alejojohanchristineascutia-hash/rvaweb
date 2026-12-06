@@ -105,7 +105,7 @@ jobs:
         id: deployment
 
   sync-team-branches:
-    needs: [prepare, publish]
+    needs: prepare
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -114,9 +114,9 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.commit }}
           fetch-depth: 0
-      - name: Merge the published commit into the team branches
+      - name: Merge main into the team branches
         env:
-          PUBLISHED_COMMIT: ${{ needs.prepare.outputs.commit }}
+          MAIN_COMMIT: ${{ needs.prepare.outputs.commit }}
         shell: bash
         run: |
           git config user.name 'github-actions[bot]'
@@ -135,13 +135,13 @@ jobs:
               continue
             fi
             team_commit=$(git rev-parse FETCH_HEAD)
-            if git merge-base --is-ancestor "$PUBLISHED_COMMIT" "$team_commit"; then
-              echo "$branch already includes the published commit."
+            if git merge-base --is-ancestor "$MAIN_COMMIT" "$team_commit"; then
+              echo "$branch already includes the main commit."
               continue
             fi
 
             git switch --detach "$team_commit"
-            if ! git merge -m "Sync published main into $branch" "$PUBLISHED_COMMIT"; then
+            if ! git merge -m "Sync main into $branch" "$MAIN_COMMIT"; then
               git reset --hard "$team_commit"
               echo "::error::Could not sync $branch. Resolve its merge conflict with main."
               sync_failed=1
