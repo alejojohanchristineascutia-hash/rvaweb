@@ -2654,10 +2654,11 @@ function createGallery(THREE) {
     }
   }
 
-  const music = new Audio("./audio/theme.mp3");
+  const music = new Audio("./audio/ang-pasko-ay-sumapit.mp3");
   music.loop=true;
   music.preload="none";
-  music.volume=.15;
+  const musicVolume=.10;
+  music.volume=musicVolume;
   let soundEnabled=false, entered=false, activeVoice, captionUntil=0, lastAmbient=0;
   let captionRevision=0;
   const captionBox=byId("voice-caption");
@@ -2727,7 +2728,7 @@ function createGallery(THREE) {
       buskerSite.getWorldPosition(actorPoint);
       nearBusker=Math.max(0,1-camera.position.distanceTo(actorPoint)/14);
     }
-    const level=activeVoice ? .086 : .154 + nearBusker*.095;
+    const level=activeVoice ? musicVolume*.5 : musicVolume + nearBusker*.02;
     music.volume+=.20*(level-music.volume);
     if(now-lastAmbient<14500 || modalOpen() || ["upper","balcony","stairs"].includes(surface)) return;
     let nearest, distance=6.2;
