@@ -103,3 +103,54 @@ jobs:
           path: ${{ runner.temp }}/museum-pages
       - uses: actions/deploy-pages@v4
         id: deployment
+
+  sync-team-branches:
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          fetch-depth: 0
+      - name: Merge the published commit into the team branches
+        env:
+          PUBLISHED_COMMIT: ${{ needs.prepare.outputs.commit }}
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          branches=(
+            johan layout/overall room/artworks room/cmm-plots room/newsletter
+            room/photography room/poster room/rs-maps room/tropmet-post
+          )
+          sync_failed=0
+
+          for branch in "${branches[@]}"; do
+            ref="refs/heads/$branch"
+            if ! git fetch --no-tags origin "$ref"; then
+              echo "::error::Could not fetch $branch."
+              sync_failed=1
+              continue
+            fi
+            team_commit=$(git rev-parse FETCH_HEAD)
+            if git merge-base --is-ancestor "$PUBLISHED_COMMIT" "$team_commit"; then
+              echo "$branch already includes the published commit."
+              continue
+            fi
+
+            git switch --detach "$team_commit"
+            if ! git merge -m "Sync published main into $branch" "$PUBLISHED_COMMIT"; then
+              git reset --hard "$team_commit"
+              echo "::error::Could not sync $branch. Resolve its merge conflict with main."
+              sync_failed=1
+              continue
+            fi
+            if ! git push origin "HEAD:$ref"; then
+              echo "::error::Could not update $branch. Rerun the workflow to retry."
+              sync_failed=1
+            fi
+          done
+
+          exit "$sync_failed"
