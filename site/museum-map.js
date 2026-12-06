@@ -120,7 +120,7 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
     label("Entrance", 0, hallZ + 7, 18, "#312819");
   }
   stair(0, stairHalf, stairTop, stairBottom);
-  label(floor ? "Mezzanine" : "Grand Lobby", 0, 11.2, 24, "#352919", 13);
+  label(floor ? "Second Floor" : "Grand Lobby", 0, 11.2, 24, "#352919", 13);
   for (const side of [-1, 1]) {
     for (const z of columnRows) {
       if (side > 0 && z === -.25) continue;
