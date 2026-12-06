@@ -1121,7 +1121,8 @@ function createGallery(THREE) {
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(155, 36, 20),
       new THREE.ShaderMaterial({
-        side: THREE.BackSide, depthWrite: false,
+        side: THREE.BackSide, depthWrite: false, transparent: true,
+        uniforms: { nightOpacity: { value: 1 } },
         vertexShader: `
           varying vec3 direction;
           void main() {
@@ -1130,10 +1131,11 @@ function createGallery(THREE) {
           }`,
         fragmentShader: `
           varying vec3 direction;
+          uniform float nightOpacity;
           void main() {
             float h = pow(max(0., direction.y), .64);
             vec3 nightSky = mix(vec3(.15,.20,.29),vec3(.015,.036,.084),h);
-            gl_FragColor = vec4(nightSky,1.);
+            gl_FragColor = vec4(nightSky,nightOpacity);
           }`,
       })
     );
@@ -1680,8 +1682,10 @@ function createGallery(THREE) {
     const [x, z] = route[0];
     animal.position.set(x, groundLevel(x, z), z);
     parent.add(animal);
-    roamingAnimals.push({ animal, route, legs, tail, next: 1, direction: 1,
-      pause: cat ? 1.8 : .6, speed: cat ? .76 : 1.1, stride: 0 });
+    const sound = new Audio(cat ? "./audio/cat-meow.wav" : "./audio/dog-bark.wav");
+    sound.preload = "none";
+    roamingAnimals.push({ animal, route, legs, tail, sound, next: 1, direction: 1,
+      pause: cat ? .55 : .25, speed: cat ? .9 : 1.2, stride: 0, soundDelay: 3 + Math.random() * 5 });
   }
 
   function animateAnimals(dt) {
@@ -1710,7 +1714,16 @@ function createGallery(THREE) {
       for (const { leg, diagonal } of legs) {
         leg.rotation.x = moving ? Math.sin(pet.stride) * diagonal * .46 : 0;
       }
-      tail.rotation.y = Math.sin(worldTime * 4 + pet.speed) * .25;
+      tail.rotation.y = reduceMotion.matches ? 0 : Math.sin(worldTime * 4 + pet.speed) * .25;
+      if (!soundEnabled || modalOpen() || (surface !== "plaza" && surface !== "garden")) continue;
+      const proximity = Math.max(0, 1 - camera.position.distanceTo(animal.position) / 12);
+      if (!proximity) continue;
+      pet.soundDelay -= dt;
+      if (pet.soundDelay <= 0 && performance.now() >= captionUntil) {
+        pet.soundDelay = 10 + Math.random() * 12;
+        pet.sound.volume = .36 * proximity;
+        pet.sound.play().catch(() => {});
+      }
     }
   }
 
@@ -1854,29 +1867,62 @@ function createGallery(THREE) {
     },
   };
 
+  let nightStrength = 1;
+  let lightingTransition;
+  let lightingInitialized = false;
+
   function setTimeOfDay(time) {
     const preset = lighting[time];
-    const night = time === "night";
-    scene.background.set(preset.sky);
-    scene.fog.color.set(preset.fog);
-    scene.fog.density = preset.density;
-    skyNight.visible = night;
-    ambient.color.set(preset.ambient);
-    ambient.groundColor.set(preset.ground);
-    ambient.intensity = preset.ambientIntensity;
-    fill.color.set(preset.sun);
-    fill.intensity = preset.sunIntensity;
-    fill.position.set(...preset.position);
-    for (const { glowBody } of lamps) glowBody.material.emissiveIntensity = night ? 1.65 : .25;
-    for (const { light, intensity } of siteLights) light.intensity = night ? intensity : intensity * .2;
-    renderer.shadowMap.needsUpdate = true;
+    const colors = [
+      [scene.background, preset.sky], [scene.fog.color, preset.fog],
+      [ambient.color, preset.ambient], [ambient.groundColor, preset.ground],
+      [fill.color, preset.sun],
+    ].map(([color, target]) => ({ color, from: color.clone(), to: new THREE.Color(target) }));
+    const fromPosition = fill.position.clone();
+    const toPosition = new THREE.Vector3(...preset.position);
+    const lerp = THREE.MathUtils.lerp;
+    const from = {
+      density: scene.fog.density, ambient: ambient.intensity,
+      sun: fill.intensity, night: nightStrength,
+    };
+    const toNight = time === "night" ? 1 : 0;
+    const apply = (amount) => {
+      for (const { color, from, to } of colors) color.lerpColors(from, to, amount);
+      scene.fog.density = lerp(from.density, preset.density, amount);
+      ambient.intensity = lerp(from.ambient, preset.ambientIntensity, amount);
+      fill.intensity = lerp(from.sun, preset.sunIntensity, amount);
+      fill.position.lerpVectors(fromPosition, toPosition, amount);
+      nightStrength = lerp(from.night, toNight, amount);
+      skyNight.visible = nightStrength > 0;
+      for (const { material, userData } of skyNight.children) {
+        if (material.uniforms) material.uniforms.nightOpacity.value = nightStrength;
+        else material.opacity = userData.nightOpacity * nightStrength;
+      }
+      for (const { glowBody } of lamps) glowBody.material.emissiveIntensity = lerp(.25, 1.65, nightStrength);
+      for (const { light, intensity } of siteLights) light.intensity = intensity * lerp(.2, 1, nightStrength);
+      renderer.shadowMap.needsUpdate = true;
+    };
+    lightingTransition = undefined;
+    if (lightingInitialized && !reduceMotion.matches) {
+      lightingTransition = { start: performance.now(), apply };
+    } else {
+      apply(1);
+    }
+    lightingInitialized = true;
+  }
+
+  function animateLighting() {
+    if (!lightingTransition) return;
+    const { start, apply } = lightingTransition;
+    const elapsed = performance.now() - start;
+    const amount = reduceMotion.matches ? 1 : THREE.MathUtils.smoothstep(elapsed, 0, 1400);
+    apply(amount);
+    if (amount === 1) lightingTransition = undefined;
   }
 
   function animatePark(dt) {
-    if (!reduceMotion.matches) {
-      worldTime += dt;
-      animateAnimals(dt);
-    }
+    if (!reduceMotion.matches) worldTime += dt;
+    animateAnimals(dt);
     parolTime += dt;
     for (const { group, baseX, baseY, baseZ, phase, rate, heading, reach } of lanterns) {
       const drift = parolTime * rate + phase;
@@ -1915,6 +1961,11 @@ function createGallery(THREE) {
     moon.position.set(53, 48, -93);
     moon.material.toneMapped = false;
     glow(skyNight, 0x95b3eb, 53, 48, -93, 28, .5);
+    for (const child of skyNight.children) {
+      child.userData.nightOpacity = child.material.opacity;
+      child.material.transparent = true;
+      child.material.depthWrite = false;
+    }
     scene.add(skyNight, warmObjects);
     buildPark();
   }
@@ -2622,6 +2673,10 @@ function createGallery(THREE) {
       music.play().catch(() => {});
     } else {
       music.pause();
+      for (const { sound } of roamingAnimals) {
+        sound.pause();
+        sound.currentTime = 0;
+      }
       activeVoice?.pause();
       activeVoice=undefined;
     }
@@ -3446,6 +3501,7 @@ function createGallery(THREE) {
             camera.position.z - wing.z) < 12.4) animateVisitors(dt, wing.visitors, true);
       }
     }
+    animateLighting();
     animatePark(dt);
     animateCampus(dt);
     animateFestival(dt);
