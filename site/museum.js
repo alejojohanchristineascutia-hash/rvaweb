@@ -1,11 +1,15 @@
 import { title, dialogueLines } from "./museum-config.js";
 import { rooms } from "./rooms/index.js";
+import { drawMuseumMap } from "./museum-map.js";
+import { createNewsletterReader } from "./newsletter-reader.js";
+import { bindMovementPad, findWalkingRoute } from "./museum-navigation.js";
 
 const byId = (id) => document.getElementById(id);
 const view = byId("view");
 const welcome = byId("welcome");
 const directory = byId("directory");
 const artwork = byId("artwork");
+const showNewsletter = createNewsletterReader(byId("newsletter-reader"), () => engine?.isSoundEnabled());
 const roomSelect = byId("rooms");
 const artImage = byId("art-image");
 const prompt = byId("prompt");
@@ -23,7 +27,7 @@ welcome.addEventListener("cancel", (event) => event.preventDefault());
 const mapRooms = [];
 for (const floor of [0, 1]) {
   const section = document.createElement("optgroup");
-  section.label = floor ? "Second floor · Mezzanine" : "Ground floor · Grand Lobby";
+  section.label = floor ? "Second Floor" : "Ground floor · Grand Lobby";
   const plan = document.createElement("section");
   plan.className = "floor-plan";
   const heading = document.createElement("h3");
@@ -69,10 +73,11 @@ roomSelect.addEventListener("change", renderDirectory);
 function updateProgress() {
   byId("progress").textContent = currentLocation + " · " + viewed.size + " / " +
     rooms.reduce((sum, room) => sum + room.items.length, 0) + " viewed";
+  byId("walk-location").textContent = currentLocation;
 }
 
 function renderDirectory() {
-  byId("map-location").textContent = "You are here · " + currentLocation;
+  byId("directory-location").textContent = "You are here · " + currentLocation;
   for (const [index, button] of mapRooms.entries()) {
     button.setAttribute("aria-pressed", String(index === Number(roomSelect.value)));
     if (index === currentRoom) button.setAttribute("aria-current", "location");
@@ -80,7 +85,14 @@ function renderDirectory() {
   }
   const list = byId("exhibits");
   list.replaceChildren();
-  const { items } = rooms[Number(roomSelect.value)];
+  const { id, items } = rooms[Number(roomSelect.value)];
+  if (id === "newsletter") {
+    const library = document.createElement("button");
+    library.className = "newsletter-library-link";
+    library.textContent = "Choose a newsletter book";
+    library.addEventListener("click", () => openNewsletter());
+    list.append(library);
+  }
   if (!items.length) {
     const status = document.createElement("p");
     status.textContent = "This gallery has no exhibits yet.";
@@ -96,6 +108,7 @@ function renderDirectory() {
 
 function releaseMovement() {
   keys.clear();
+  engine?.stopControls();
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
@@ -107,7 +120,25 @@ function openDirectory() {
   directory.showModal();
 }
 
+function openNewsletter(issueId) {
+  releaseMovement();
+  const fromDirectory = directory.open;
+  if (fromDirectory) directory.close();
+  showNewsletter(issueId, () => {
+    if (fromDirectory) {
+      renderDirectory();
+      directory.showModal();
+    }
+  });
+}
+
 function openArtwork(item) {
+  if (item.newsletterId) {
+    viewed.add(item.url);
+    updateProgress();
+    openNewsletter(item.newsletterId);
+    return;
+  }
   releaseMovement();
   viewed.add(item.url);
   updateProgress();
@@ -138,6 +169,37 @@ artwork.addEventListener("close", () => {
 for (const button of document.querySelectorAll("[data-close]")) {
   button.addEventListener("click", () => button.closest("dialog").close());
 }
+const museumMap = byId("museum-map");
+const mapFloorButtons = museumMap.querySelectorAll("[data-map-floor]");
+let mapFloor = 0;
+
+function showMapFloor(floor) {
+  mapFloor = floor;
+  const visitor = engine.position();
+  for (const button of mapFloorButtons) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.mapFloor) === floor));
+  }
+  const galleries = rooms.filter(room => room.placement.floor === floor).map(room => room.name);
+  const landmarks = floor ? "Second Floor, grand staircase, and garden stairs." :
+    "Front Plaza, Grand Lobby, grand staircase, reflecting pool, and Parol Pavilion.";
+  byId("map-galleries").textContent = `${galleries.join(", ")}. ${landmarks}`;
+  byId("map-location").textContent = `You are here: ${currentLocation} · ${visitor.floor ? "Second floor" : "Ground floor"}`;
+  engine.drawMap(byId("map-canvas"), floor, visitor);
+}
+
+byId("map-button").addEventListener("click", () => {
+  if (!engine) return;
+  releaseMovement();
+  museumMap.showModal();
+  showMapFloor(engine.position().floor);
+});
+for (const button of mapFloorButtons) {
+  button.addEventListener("click", () => showMapFloor(Number(button.dataset.mapFloor)));
+}
+window.addEventListener("resize", () => {
+  if (museumMap.open) showMapFloor(mapFloor);
+});
+
 byId("directory-button").addEventListener("click", openDirectory);
 byId("lobby-button").addEventListener("click", () => {
   releaseMovement();
@@ -147,12 +209,11 @@ byId("browse").addEventListener("click", openDirectory);
 byId("enter").addEventListener("click", () => {
   welcome.close();
   engine?.startSound();
-  engine?.lock();
 });
 byId("visit").addEventListener("click", () => {
-  engine?.loadRoom(Number(roomSelect.value));
+  if (!engine) return;
+  engine.guideTo(Number(roomSelect.value));
   directory.close();
-  engine?.lock();
 });
 updateProgress();
 byId("enter").disabled = true;
@@ -167,6 +228,7 @@ try {
   const THREE = await import("./vendor/three.module.min.js");
   engine = createGallery(THREE);
   byId("lobby-button").hidden = false;
+  byId("map-button").hidden = false;
   byId("sound-toggle").hidden = false;
   const timeSelect = byId("time-of-day");
   timeSelect.value = "night";
@@ -178,7 +240,8 @@ try {
   byId("sound-toggle").addEventListener("click", () => engine.toggleSound());
   byId("enter").disabled = false;
   byId("visit").disabled = false;
-  byId("touch").hidden = !touch;
+  byId("visitor-controls").hidden = false;
+  byId("touch-actions").hidden = !touch;
   byId("guide").textContent = touch
     ? "Drag to look · Hold Sprint while moving · Tap a sign or exhibit"
     : "WASD to walk · Shift to sprint · E to interact · Esc to release mouse";
@@ -288,6 +351,51 @@ function createGallery(THREE) {
     return sign;
   }
 
+  function newsletterPlaque(item, mount, width, top) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 340;
+    const pen = canvas.getContext("2d");
+    pen.fillStyle = "#272923";
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.strokeStyle = "#bd9c60";
+    pen.lineWidth = 5;
+    pen.strokeRect(10, 10, 1060, 320);
+    pen.textBaseline = "top";
+
+    function paragraph(text, top, font, color, lineHeight) {
+      pen.font = font;
+      pen.fillStyle = color;
+      let line = "";
+      for (const word of text.split(/\s+/)) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (line && pen.measureText(candidate).width > 1000) {
+          pen.fillText(line, 39, top);
+          top += lineHeight;
+          line = word;
+        } else {
+          line = candidate;
+        }
+      }
+      pen.fillText(line, 39, top, 1000);
+      return top + lineHeight;
+    }
+
+    const titleEnd = paragraph(item.title, 27, "bold 43px Georgia", "#f7e7c8", 47);
+    const creditEnd = paragraph(`Created by ${item.author}`, titleEnd + 8,
+      "bold 32px system-ui", "#efcd91", 40);
+    paragraph(item.caption, creditEnd + 13, "32px system-ui", "#f1ece1", 42);
+
+    const card = addMesh(new THREE.PlaneGeometry(width, width * 340 / 1080), 0xffffff, mount);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    card.material.map = texture;
+    card.material.toneMapped = false;
+    card.position.set(0, top - width * 340 / 2160, .11);
+    card.userData.interaction = { title: `Read ${item.title}`, activate: () => openArtwork(item) };
+    targets.push(card);
+  }
+
   function frameExhibit(item, mount, maxW, maxH, trim, plaqueOffset = .23, detail) {
     const w = detail?.w ?? Math.min(maxW, maxH * item.aspect);
     const h = detail?.h ?? Math.min(maxH, maxW / item.aspect);
@@ -302,7 +410,9 @@ function createGallery(THREE) {
       const uv = sheet.geometry.attributes.uv;
       for(let i=0;i<uv.count;i++) uv.setXY(i,u+uv.getX(i)*spanU,v+uv.getY(i)*spanV);
     }
-    if (plaqueOffset > 0) {
+    if (item.newsletterId && plaqueOffset > 0) {
+      newsletterPlaque(item, mount, Math.min(maxW + .15, 3.40), -h / 2 - .14);
+    } else if (plaqueOffset > 0) {
       const plaque = label(item.title.slice(0,75),Math.min(2.45,maxW),.235,mount,43);
       plaque.position.set(0,-h/2-plaqueOffset,.10);
     }
@@ -655,12 +765,37 @@ function createGallery(THREE) {
     markFixture(galleryFixtures,x,z,1.99,1.14);
   }
 
+  function placeReadingBooks(issues, centerX, centerZ, y) {
+    const bookWidth = .45, bookDepth = .63;
+    for (const [index, issue] of issues.entries()) {
+      const column = index % 6;
+      const row = Math.floor(index / 6);
+      const x = centerX + (column - 2.5) * .52;
+      const z = centerZ + (row - .5) * .70;
+      const bind = 0x2b4035;
+      box(bookWidth + .03, .028, bookDepth + .035, x, y + .016, z, bind);
+      box(bookWidth - .012, .081, bookDepth - .018, x, y + .067, z, 0xe0ccaa);
+      box(bookWidth + .03, .024, bookDepth + .035, x, y + .12, z, bind);
+      box(.025, .115, bookDepth + .025, x - bookWidth / 2, y + .065, z, bind);
+      const cover = addMesh(new THREE.PlaneGeometry(bookWidth, bookDepth), 0xe0ccaa);
+      cover.position.set(x, y + .134, z);
+      cover.rotation.x = -Math.PI / 2;
+      if (issue.aspect > 1) {
+        const uv = cover.geometry.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, .5 + uv.getX(i) / 2);
+      }
+      queueExhibitTexture(cover, new URL(`./artworks/03%20Newsletter/issues/${issue.id}/01.webp`, import.meta.url).href);
+      cover.userData.interaction = { title: `Pick up ${issue.title}`, activate: () => openNewsletter(issue.id) };
+      targets.push(cover);
+    }
+  }
+
   function makeGalleryFurniture(wing, room, look) {
     // Helpers keep fixtures, interactions, and texture loading in the shared engine.
     room.furnish({
       room, look, hero: room.items[0], depth, width, walnut,
       floorMat, galleryBench, displayTable, box, woodBookshelf,
-      brassReadingLamp, horizontalExhibit,
+      brassReadingLamp, horizontalExhibit, placeReadingBooks,
       markFixture: (...args) => markFixture(galleryFixtures, ...args),
     });
   }
@@ -771,7 +906,7 @@ function createGallery(THREE) {
     targets = wing.targets;
     textureQueue = wing.textureQueue;
     furnishRoom(room, look);
-    const returnSign = label(floor ? "Mezzanine" : "Grand Lobby", 2.61, .33, roomGroup, 43);
+    const returnSign = label(floor ? "Second Floor" : "Grand Lobby", 2.61, .33, roomGroup, 43);
     returnSign.position.set(0, 3.78, -.23);
     returnSign.rotation.y = Math.PI;
     displayGallery(wing, room, look);
@@ -987,7 +1122,6 @@ function createGallery(THREE) {
     );
     sky.frustumCulled = false;
     sky.renderOrder = -10;
-    scene.add(sky);
     return sky;
   }
 
@@ -1892,7 +2026,7 @@ function createGallery(THREE) {
     }
   }
 
-  function sideStairPlace(x, z, from) {
+  function sideStairPlace(x, z, from, surface) {
     const { x: cx, half, bottom, top } = gardenStair;
     const lane = Math.abs(x - cx) <= half - .21;
     const inside = x > 6.0 && x < 16.0 && z >= top && z <= -hallZ + .31;
@@ -2394,7 +2528,7 @@ function createGallery(THREE) {
     soundEnabled=enabled;
     const button=byId("sound-toggle");
     button.setAttribute("aria-pressed",String(enabled));
-    button.textContent=enabled ? "Audio on" : "Audio off";
+    button.title = enabled ? "Mute audio" : "Enable audio";
     if(enabled) {
       music.play().catch(() => {});
     } else {
@@ -2568,54 +2702,6 @@ function createGallery(THREE) {
     markFixture(lobbyFixtures,x,z,2.58,.81);
   }
 
-  function lobbyDirectory(parent) {
-    const board = new THREE.Group();
-    board.position.set(-4.65, 0, 9.34);
-    board.rotation.y = .10;
-    parent.add(board);
-    dress(box(3.70,1.42,.105,0,1.76,0,carvedWood,board),"timber",3,2);
-    for(const side of [-1,1]) {
-      box(.15,1.28,.17,side*1.38,.64,0,walnut,board);
-      box(.22,.08,.53,side*1.38,.047,0,walnut,board);
-    }
-    const canvas=document.createElement("canvas");
-    canvas.width=960;
-    canvas.height=384;
-    const ctx=canvas.getContext("2d");
-    ctx.fillStyle="#22302a"; ctx.fillRect(0,0,960,384);
-    ctx.strokeStyle="#bba16c"; ctx.lineWidth=3;
-    ctx.strokeRect(8,8,944,368);
-    ctx.fillStyle="#f4e5c6"; ctx.font="51px Georgia";
-    ctx.fillText("Gallery Directory",33,62);
-    ctx.strokeStyle="#8a7653"; ctx.beginPath(); ctx.moveTo(32,91); ctx.lineTo(928,91); ctx.stroke();
-    const displayNames={salon:"Artworks",plots:"CMM Plots",reading:"Newsletter",photo:"Photography",
-      poster:"Poster",maps:"RS Maps",spotlight:"TropMet Post"};
-    for(const floor of [0,1]) {
-      const base=120+floor*121;
-      ctx.fillStyle="#dfc18c"; ctx.font="bold 26px Georgia";
-      ctx.fillText(floor ? "UPSTAIRS · MEZZANINE" : "GROUND FLOOR",36,base);
-      for(const side of [-1,1]) {
-        const x=side<0 ? 38 : 492;
-        ctx.font="22px Georgia";
-        ctx.fillStyle="#d5bb87";
-        ctx.fillText(side<0 ? "WEST WING" : "EAST WING",x,base+35);
-        const listings=wings.filter(wing=>wing.floor===floor&&wing.side===side)
-          .map(wing=>displayNames[wing.layout]).join("  /  ");
-        ctx.font="30px Georgia"; ctx.fillStyle="#f8eece";
-        ctx.fillText(listings,x,base+72,430);
-      }
-    }
-    const texture=new THREE.CanvasTexture(canvas);
-    texture.colorSpace=THREE.SRGBColorSpace;
-    const face=addMesh(new THREE.PlaneGeometry(3.58,1.36),0xffffff,board);
-    face.material.map=texture;
-    face.position.set(0,1.76,.061);
-    const target=new THREE.Mesh(new THREE.BoxGeometry(3.73,1.46,.22),new THREE.MeshBasicMaterial({visible:false}));
-    target.position.set(0,1.76,.065);
-    interactiveObject(board,target,"Gallery Directory",openDirectory);
-    markFixture(lobbyFixtures,board.position.x,board.position.z,3.77,.76);
-  }
-
   function lobbyColumnWash(parent) {
     const c=document.createElement("canvas");
     c.width=64; c.height=128;
@@ -2673,7 +2759,6 @@ function createGallery(THREE) {
     lobbyInlay(parent);
     lobbyConsole(parent,-6.26,4.73);
     lobbyConsole(parent,6.26,4.73);
-    lobbyDirectory(parent);
     lobbyMaterialsDisplay(parent);
     lobbyColumnWash(parent);
   }
@@ -2888,8 +2973,8 @@ function createGallery(THREE) {
     box(9.6, 2.5, .12, 0, 8.42, -hallZ + .25, green);
     const titleSign = label(title, 8.85, .92, lobby, 63);
     titleSign.position.set(0, 8.59, -hallZ + .327);
-    const mezzanineSign = label("Mezzanine", 3.9, .48, lobby, 49);
-    mezzanineSign.position.set(0, 7.62, -hallZ + .33);
+    const secondFloorSign = label("Second Floor", 3.9, .48, lobby, 49);
+    secondFloorSign.position.set(0, 7.62, -hallZ + .33);
     const lobbySign = label("Grand Lobby", 5.3, .63, lobby, 57);
     lobbySign.position.set(-6.65, 4.75, hallZ - .244);
     lobbySign.rotation.y = Math.PI;
@@ -2922,10 +3007,9 @@ function createGallery(THREE) {
     }
   }
 
-  function safePlace(x, z) {
-    const from = camera.position.z;
+  function safePlace(x, z, surface = playerSurface(), from = camera.position.z) {
     const inStair = Math.abs(x) <= stairHalf - .24;
-    const sideStair = sideStairPlace(x,z,from);
+    const sideStair = sideStairPlace(x, z, from, surface);
     if (sideStair !== undefined) return sideStair || undefined;
     let next = ["plaza","garden","covered-walk"].includes(surface) ? "ground" : surface;
     if (surface === "stairs") {
@@ -2963,11 +3047,15 @@ function createGallery(THREE) {
     return { surface: next, y: floor * upperY, wing: x * (wing?.side ?? 0) > hallX ? wing : undefined };
   }
 
+  function playerSurface() {
+    return surface;
+  }
+
   function updatePlace(place) {
     surface = place.surface;
     const room = place.wing?.index ?? -1;
     const places = {
-      plaza: "Front Plaza", garden: "Rear Garden", upper: "Mezzanine", stairs: "Grand Staircase",
+      plaza: "Front Plaza", garden: "Rear Garden", upper: "Second Floor", stairs: "Grand Staircase",
       balcony: "Garden Balcony", "garden-stairs": "Garden Staircase", "covered-walk": "Covered Walk",
     };
     const location = rooms[room]?.name ?? places[surface] ?? "Grand Lobby";
@@ -2988,14 +3076,109 @@ function createGallery(THREE) {
     yaw = wing ? -wing.side * Math.PI / 2 : 0;
     pitch = 0;
     updatePlace({ surface: wing?.floor ? "upper" : "ground", wing });
+    if (route) rebuildRoute();
+  }
+
+  const routeMarkers = Array.from({ length: 6 }, () => {
+    const marker = new THREE.Mesh(
+      new THREE.RingGeometry(.11, .25, 6),
+      new THREE.MeshBasicMaterial({ color: 0x82f6de, side: THREE.DoubleSide }),
+    );
+    marker.rotation.x = -Math.PI / 2;
+    marker.visible = false;
+    scene.add(marker);
+    return marker;
+  });
+  let route;
+  let joystick = { right: 0, forward: 0 };
+  let buttonWalk = 0;
+  let walkTime = 0;
+
+  function position() {
+    const { x, y, z } = camera.position;
+    const elevation = y - 1.67;
+    const floor = Number(surface === "upper" || surface === "balcony" ||
+      (surface.endsWith("stairs") && elevation > upperY / 2));
+    return { x, y: elevation, z, surface, floor, yaw };
+  }
+
+  function showRouteInstruction(message) {
+    const instruction = byId("route-instruction");
+    if (instruction.textContent !== message) instruction.textContent = message;
+  }
+
+  function finishRoute() {
+    const name = rooms[route.index].name;
+    route = undefined;
+    routeMarkers.forEach(marker => { marker.visible = false; });
+    byId("route-arrow").style.rotate = "";
+    byId("route-arrow").textContent = "✓";
+    showRouteInstruction(`You’ve arrived at ${name}.`);
+  }
+
+  function rebuildRoute() {
+    const start = position();
+    const wing = wings[route.index];
+    route.points = findWalkingRoute(start,
+      { x: wing.side * (hallX + .7), z: wing.z, index: wing.index }, safePlace);
+    route.step = 1;
+    route.checkedAt = performance.now();
+    route.start = start;
+  }
+
+  function guideTo(index) {
+    route = { index };
+    byId("route-guide").hidden = false;
+    byId("route-destination").textContent = rooms[index].name;
+    byId("route-arrow").textContent = "↑";
+    if (currentRoom === index) {
+      finishRoute();
+      return;
+    }
+    rebuildRoute();
+    updateRoute();
+  }
+
+  function updateRoute() {
+    if (!route) return;
+    if (currentRoom === route.index) {
+      finishRoute();
+      return;
+    }
+    const player = position();
+    const distance = point => Math.hypot(point.x - player.x, point.y - player.y, point.z - player.z);
+    const nearby = route.points.slice(Math.max(0, route.step - 1), route.step + 6);
+    const offRoute = nearby.length ? nearby.every(point => distance(point) > 1.8) : distance(route.start) > 1.5;
+    if (offRoute && performance.now() - route.checkedAt > 650) rebuildRoute();
+    const farthestReached = route.points.slice(route.step, route.step + 5)
+      .findLastIndex(point => distance(point) < .56);
+    if (farthestReached >= 0) route.step += farthestReached + 1;
+    const next = route.points[Math.min(route.step, route.points.length - 1)];
+    routeMarkers.forEach((marker, index) => {
+      const point = route.points[route.step + index * 2];
+      marker.visible = Boolean(point);
+      if (point) marker.position.set(point.x, point.y + .11, point.z);
+    });
+    if (!next) {
+      showRouteInstruction("No clear walking route here. Move toward an open path to recalculate.");
+      return;
+    }
+    const desired = Math.atan2(player.x - next.x, player.z - next.z);
+    const difference = Math.atan2(Math.sin(yaw - desired), Math.cos(yaw - desired));
+    byId("route-arrow").style.rotate = `${difference}rad`;
+    const direction = Math.abs(difference) < .40 ? "Walk forward" :
+      Math.abs(difference) > 2.45 ? "Turn around" : difference > 0 ? "Turn right" : "Turn left";
+    showRouteInstruction(`${direction} · Follow the mint markers`);
   }
 
   function walk(dt) {
-    const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
-    const strafe = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
+    walkTime = Math.max(0, walkTime - dt);
+    const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS")) +
+      joystick.forward + (walkTime ? buttonWalk : 0);
+    const strafe = Number(keys.has("KeyD")) - Number(keys.has("KeyA")) + joystick.right;
     if (!forward && !strafe) return;
     const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    const speed = (sprint ? 8.1 : 4.75) * dt / Math.hypot(forward, strafe);
+    const speed = (sprint ? 8.1 : 4.75) * dt / Math.max(1, Math.hypot(forward, strafe));
     if (standFromBench) {
       camera.position.copy(standFromBench);
       standFromBench = undefined;
@@ -3017,6 +3200,19 @@ function createGallery(THREE) {
   }
 
   const modalOpen = () => Boolean(document.querySelector("dialog[open]"));
+  const resetPad = bindMovementPad(byId("movement-pad"), (right, forward) => { joystick = { right, forward }; });
+  function stopControls() {
+    resetPad();
+    walkTime = 0;
+  }
+  byId("walk-forward").addEventListener("click", () => { buttonWalk = 1; walkTime = .36; });
+  byId("walk-back").addEventListener("click", () => { buttonWalk = -1; walkTime = .36; });
+  byId("turn-around").addEventListener("click", () => { yaw += Math.PI; pitch = 0; });
+  byId("route-cancel").addEventListener("click", () => {
+    route = undefined;
+    routeMarkers.forEach(marker => { marker.visible = false; });
+    byId("route-guide").hidden = true;
+  });
   const canvas = renderer.domElement;
   let ignoreMouseUntil = 0;
   const lock = () => {
@@ -3084,7 +3280,7 @@ function createGallery(THREE) {
     if (event.code === "KeyE" && aimed && !event.repeat) aimed.activate();
   });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
-  window.addEventListener("blur", () => keys.clear());
+  window.addEventListener("blur", () => { keys.clear(); stopControls(); });
   for (const button of document.querySelectorAll("[data-move]")) {
     button.addEventListener("pointerdown", (event) => {
       button.setPointerCapture(event.pointerId);
@@ -3124,6 +3320,7 @@ function createGallery(THREE) {
       const tilt = Number(keys.has("ArrowUp")) - Number(keys.has("ArrowDown"));
       look(-turn * dt * 650, -tilt * dt * 550);
       walk(dt);
+      updateRoute();
       if (!reduceMotion.matches) {
         animateVisitors(dt, lobbyVisitors, true);
         animateVisitors(dt, gardenVisitors, true);
@@ -3145,5 +3342,13 @@ function createGallery(THREE) {
     }
     renderer.render(scene, camera);
   });
-  return { loadRoom, lock, startSound, setTimeOfDay, toggleSound: () => setSound(!soundEnabled) };
+  const mapLayout = {
+    hallX, hallZ, atriumX, atriumSouth, stairHalf, stairTop, stairBottom, gardenStair, width, columnRows,
+    wings: wings.map(wing => ({ ...wing, name: rooms[wing.index].name, panel: rooms[wing.index].look.panel })),
+  };
+  const drawMap = (canvas, floor, visitor) => drawMuseumMap(canvas, mapLayout, floor, visitor);
+  return {
+    loadRoom, position, guideTo, stopControls, startSound, drawMap, setTimeOfDay,
+    isSoundEnabled: () => soundEnabled, toggleSound: () => setSound(!soundEnabled),
+  };
 }
