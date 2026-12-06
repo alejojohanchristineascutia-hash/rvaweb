@@ -70,3 +70,46 @@ dialog::backdrop{background:#12100cd4}
 #art-image{display:block;width:100%;height:auto;max-height:66dvh;object-fit:contain;background:#ede6d9;margin:.75rem 0}
 #art-image[hidden]{display:none}
 #art-origin,#art-error{color:#e3c79d;overflow-wrap:anywhere}
+
+#floor-plans {
+  display: grid;
+  gap: .75rem;
+  margin-bottom: 1.25rem;
+}
+.floor-plan {
+  padding: .75rem;
+  border: 1px solid var(--line);
+}
+.floor-plan h3 {
+  margin: 0 0 .6rem;
+}
+.floor-plan p {
+  margin: .4rem 0;
+  text-align: center;
+}
+.floor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .4rem;
+}
+.floor-stairs {
+  grid-area: 1 / 2 / 3 / 3;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  border: 1px dashed var(--line);
+  padding: .25rem;
+}
+.floor-grid button {
+  min-height: 3rem;
+  padding: .4rem;
+  overflow-wrap: anywhere;
+}
+.floor-grid button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+.floor-grid button[aria-current="location"] {
+  font-weight: bold;
+  text-decoration: underline;
+}
