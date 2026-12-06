@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { rooms } from "../site/rooms/index.js";
+import { bookSpreads } from "../site/newsletter-reader.js";
+import { featuredNewsletters, newsletterIssues, newsletterPage } from "../site/rooms/newsletter-catalog.js";
 
 test("rooms have unique IDs and separate museum doorways", () => {
   assert.equal(rooms.length, 7);
@@ -53,8 +55,57 @@ for (const room of rooms) {
         depth: 22, width: 12.25, walnut: 0x44372c,
         floorMat: helper, galleryBench: helper, displayTable: helper,
         box: helper, woodBookshelf: helper, brassReadingLamp: helper,
-        horizontalExhibit: helper, markFixture: helper,
+        horizontalExhibit: helper, markFixture: helper, placeReadingBooks: helper,
       });
     }
   });
 }
+
+
+test("the Newsletter room exhibits exactly ten covers and the library includes all 184 pages", () => {
+  const room = rooms.find(room => room.id === "newsletter");
+  assert.equal(room.items.length, 10);
+  assert.deepEqual(room.items.map(item => item.newsletterId), featuredNewsletters);
+  assert.equal(new Set(featuredNewsletters).size, 10);
+  assert.equal(newsletterIssues.length, 24);
+  assert.equal(new Set(newsletterIssues.map(issue => issue.id)).size, 24);
+  let totalPages = 0;
+  for (const issue of newsletterIssues) {
+    assert.ok(issue.author && issue.caption, issue.title);
+    for (let page = 1; page <= issue.pageCount; page++) {
+      assert.ok(existsSync(newsletterPage(issue, page)), `Missing ${issue.id} page ${page}`);
+      totalPages++;
+    }
+  }
+  assert.equal(totalPages, 184);
+});
+
+
+test("books preserve every submitted page in the correct reading order", () => {
+  for (const issue of newsletterIssues) {
+    const [cover, ...interior] = bookSpreads(issue);
+    assert.ok(cover.closed && cover.right.page === 1);
+    const expected = Array.from({ length: issue.pageCount }, (_, index) => index + 1);
+    if (issue.aspect > 1) {
+      assert.deepEqual(interior.map(spread => spread.left.page), expected);
+      for (const spread of interior) {
+        assert.equal(spread.left.page, spread.right.page);
+        assert.equal(spread.left.half, "left");
+        assert.equal(spread.right.half, "right");
+      }
+    } else {
+      assert.deepEqual([cover.right.page, ...interior.flatMap(spread =>
+        [spread.left?.page, spread.right?.page].filter(Boolean))], expected);
+    }
+  }
+});
+
+test("the reading tables offer a separate book for each issue", () => {
+  const room = rooms.find(room => room.id === "newsletter");
+  const books = [];
+  room.furnish({
+    depth: 22, width: 12.25, displayTable() {}, woodBookshelf() {},
+    placeReadingBooks: issues => books.push(...issues.map(issue => issue.id)),
+  });
+  assert.deepEqual(books, newsletterIssues.map(issue => issue.id));
+});
