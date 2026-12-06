@@ -112,6 +112,9 @@ dialog::backdrop{background:#12100cd4}
 #map-location{color:#a8eadb;font-size:.85rem;margin:.25rem 0}
 .map-plan{position:relative;height:clamp(18rem,64dvh,36rem);border:1px solid #8d7757;border-radius:.65rem;background:radial-gradient(ellipse at 50% 42%,#354a3c,#16241f 76%);overflow:hidden}
 #map-canvas{display:block;width:100%;height:100%}
+#map-destinations{position:absolute;inset:0;pointer-events:none}
+.map-destination{position:absolute;min-width:0;padding:0;border:1px solid transparent;border-radius:3px;background:transparent;pointer-events:auto;cursor:pointer}
+.map-destination:hover,.map-destination:focus-visible{background:#fff1c530;border-color:#fff1c5;outline:2px solid #fff1c5;outline-offset:-2px}
 .map-compass{position:absolute;top:.55rem;right:.55rem;display:grid;justify-items:center;width:2rem;padding:.27rem;color:#ffeac0;background:#18221d;border:1px solid #8d7757;border-radius:1rem;font:1.1rem/1 system-ui;pointer-events:none}
 .map-compass small{font-size:.63rem}
 .screen-reader-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
