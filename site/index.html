@@ -102,6 +102,40 @@
   </div>
   <div id="exhibits"></div>
 </dialog>
+<dialog id="newsletter-reader" aria-labelledby="newsletter-title">
+  <div class="dialog-bar">
+    <div>
+      <h2 id="newsletter-title">Choose a newsletter</h2>
+    </div>
+    <div class="book-actions">
+      <button type="button" id="newsletter-choose" hidden>Choose another book</button>
+      <button type="button" id="newsletter-info" class="book-icon" aria-label="Book details" aria-controls="newsletter-details" aria-expanded="false" title="Book details" hidden><span aria-hidden="true">ⓘ</span></button>
+      <button type="button" class="book-icon" data-close aria-label="Close newsletter" title="Close newsletter"><span aria-hidden="true">×</span></button>
+    </div>
+  </div>
+  <aside id="newsletter-details" aria-label="About this newsletter" hidden>
+    <p id="newsletter-credit"></p>
+    <p id="newsletter-caption"></p>
+  </aside>
+  <div id="newsletter-shelf" aria-label="Newsletter books"></div>
+  <div id="newsletter-reading" hidden>
+    <p id="newsletter-page-error" role="status"></p>
+    <div id="newsletter-page" tabindex="0" aria-label="Book spread">
+      <div id="newsletter-book" class="is-closed">
+        <div class="book-paper book-left" id="newsletter-left"></div>
+        <div class="book-paper book-right" id="newsletter-right"></div>
+        <button type="button" class="book-corner corner-left" id="newsletter-turn-left" aria-label="Turn left page">‹</button>
+        <button type="button" class="book-corner corner-right" id="newsletter-turn-right" aria-label="Open cover">›</button>
+      </div>
+    </div>
+    <nav class="newsletter-pagination" aria-label="Book pages">
+      <button type="button" id="newsletter-previous">← Previous</button>
+      <span id="newsletter-page-status" role="status"></span>
+      <button type="button" id="newsletter-next">Open book</button>
+      <button type="button" id="newsletter-zoom" aria-pressed="false">Zoom</button>
+    </nav>
+  </div>
+</dialog>
 <dialog id="artwork" aria-labelledby="art-title">
   <div class="dialog-bar">
     <h2 id="art-title"></h2>

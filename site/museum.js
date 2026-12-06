@@ -1,6 +1,7 @@
 import { title, dialogueLines } from "./museum-config.js";
 import { rooms } from "./rooms/index.js";
 import { drawMuseumMap } from "./museum-map.js";
+import { createNewsletterReader } from "./newsletter-reader.js";
 import { bindMovementPad, findWalkingRoute } from "./museum-navigation.js";
 
 const byId = (id) => document.getElementById(id);
@@ -8,6 +9,7 @@ const view = byId("view");
 const welcome = byId("welcome");
 const directory = byId("directory");
 const artwork = byId("artwork");
+const showNewsletter = createNewsletterReader(byId("newsletter-reader"), () => engine?.isSoundEnabled());
 const roomSelect = byId("rooms");
 const artImage = byId("art-image");
 const prompt = byId("prompt");
@@ -41,7 +43,14 @@ function updateProgress() {
 function renderDirectory() {
   const list = byId("exhibits");
   list.replaceChildren();
-  const { items } = rooms[Number(roomSelect.value)];
+  const { id, items } = rooms[Number(roomSelect.value)];
+  if (id === "newsletter") {
+    const library = document.createElement("button");
+    library.className = "newsletter-library-link";
+    library.textContent = "Choose a newsletter book";
+    library.addEventListener("click", () => openNewsletter());
+    list.append(library);
+  }
   if (!items.length) {
     const status = document.createElement("p");
     status.textContent = "This gallery has no exhibits yet.";
@@ -69,7 +78,25 @@ function openDirectory() {
   directory.showModal();
 }
 
+function openNewsletter(issueId) {
+  releaseMovement();
+  const fromDirectory = directory.open;
+  if (fromDirectory) directory.close();
+  showNewsletter(issueId, () => {
+    if (fromDirectory) {
+      renderDirectory();
+      directory.showModal();
+    }
+  });
+}
+
 function openArtwork(item) {
+  if (item.newsletterId) {
+    viewed.add(item.url);
+    updateProgress();
+    openNewsletter(item.newsletterId);
+    return;
+  }
   releaseMovement();
   viewed.add(item.url);
   updateProgress();
@@ -275,6 +302,51 @@ function createGallery(THREE) {
     return sign;
   }
 
+  function newsletterPlaque(item, mount, width, top) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 340;
+    const pen = canvas.getContext("2d");
+    pen.fillStyle = "#272923";
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.strokeStyle = "#bd9c60";
+    pen.lineWidth = 5;
+    pen.strokeRect(10, 10, 1060, 320);
+    pen.textBaseline = "top";
+
+    function paragraph(text, top, font, color, lineHeight) {
+      pen.font = font;
+      pen.fillStyle = color;
+      let line = "";
+      for (const word of text.split(/\s+/)) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (line && pen.measureText(candidate).width > 1000) {
+          pen.fillText(line, 39, top);
+          top += lineHeight;
+          line = word;
+        } else {
+          line = candidate;
+        }
+      }
+      pen.fillText(line, 39, top, 1000);
+      return top + lineHeight;
+    }
+
+    const titleEnd = paragraph(item.title, 27, "bold 43px Georgia", "#f7e7c8", 47);
+    const creditEnd = paragraph(`Created by ${item.author}`, titleEnd + 8,
+      "bold 32px system-ui", "#efcd91", 40);
+    paragraph(item.caption, creditEnd + 13, "32px system-ui", "#f1ece1", 42);
+
+    const card = addMesh(new THREE.PlaneGeometry(width, width * 340 / 1080), 0xffffff, mount);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    card.material.map = texture;
+    card.material.toneMapped = false;
+    card.position.set(0, top - width * 340 / 2160, .11);
+    card.userData.interaction = { title: `Read ${item.title}`, activate: () => openArtwork(item) };
+    targets.push(card);
+  }
+
   function frameExhibit(item, mount, maxW, maxH, trim, plaqueOffset = .23, detail) {
     const w = detail?.w ?? Math.min(maxW, maxH * item.aspect);
     const h = detail?.h ?? Math.min(maxH, maxW / item.aspect);
@@ -289,7 +361,9 @@ function createGallery(THREE) {
       const uv = sheet.geometry.attributes.uv;
       for(let i=0;i<uv.count;i++) uv.setXY(i,u+uv.getX(i)*spanU,v+uv.getY(i)*spanV);
     }
-    if (plaqueOffset > 0) {
+    if (item.newsletterId && plaqueOffset > 0) {
+      newsletterPlaque(item, mount, Math.min(maxW + .15, 3.40), -h / 2 - .14);
+    } else if (plaqueOffset > 0) {
       const plaque = label(item.title.slice(0,75),Math.min(2.45,maxW),.235,mount,43);
       plaque.position.set(0,-h/2-plaqueOffset,.10);
     }
@@ -634,12 +708,37 @@ function createGallery(THREE) {
     markFixture(galleryFixtures,x,z,1.99,1.14);
   }
 
+  function placeReadingBooks(issues, centerX, centerZ, y) {
+    const bookWidth = .45, bookDepth = .63;
+    for (const [index, issue] of issues.entries()) {
+      const column = index % 6;
+      const row = Math.floor(index / 6);
+      const x = centerX + (column - 2.5) * .52;
+      const z = centerZ + (row - .5) * .70;
+      const bind = 0x2b4035;
+      box(bookWidth + .03, .028, bookDepth + .035, x, y + .016, z, bind);
+      box(bookWidth - .012, .081, bookDepth - .018, x, y + .067, z, 0xe0ccaa);
+      box(bookWidth + .03, .024, bookDepth + .035, x, y + .12, z, bind);
+      box(.025, .115, bookDepth + .025, x - bookWidth / 2, y + .065, z, bind);
+      const cover = addMesh(new THREE.PlaneGeometry(bookWidth, bookDepth), 0xe0ccaa);
+      cover.position.set(x, y + .134, z);
+      cover.rotation.x = -Math.PI / 2;
+      if (issue.aspect > 1) {
+        const uv = cover.geometry.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, .5 + uv.getX(i) / 2);
+      }
+      queueExhibitTexture(cover, new URL(`./artworks/03%20Newsletter/issues/${issue.id}/01.webp`, import.meta.url).href);
+      cover.userData.interaction = { title: `Pick up ${issue.title}`, activate: () => openNewsletter(issue.id) };
+      targets.push(cover);
+    }
+  }
+
   function makeGalleryFurniture(wing, room, look) {
     // Helpers keep fixtures, interactions, and texture loading in the shared engine.
     room.furnish({
       room, look, hero: room.items[0], depth, width, walnut,
       floorMat, galleryBench, displayTable, box, woodBookshelf,
-      brassReadingLamp, horizontalExhibit,
+      brassReadingLamp, horizontalExhibit, placeReadingBooks,
       markFixture: (...args) => markFixture(galleryFixtures, ...args),
     });
   }
@@ -3050,5 +3149,8 @@ function createGallery(THREE) {
     wings: wings.map(wing => ({ ...wing, name: rooms[wing.index].name, panel: rooms[wing.index].look.panel })),
   };
   const drawMap = (canvas, floor, visitor) => drawMuseumMap(canvas, mapLayout, floor, visitor);
-  return { loadRoom, position, guideTo, stopControls, startSound, drawMap, toggleSound: () => setSound(!soundEnabled) };
+  return {
+    loadRoom, position, guideTo, stopControls, startSound, drawMap,
+    isSoundEnabled: () => soundEnabled, toggleSound: () => setSound(!soundEnabled),
+  };
 }

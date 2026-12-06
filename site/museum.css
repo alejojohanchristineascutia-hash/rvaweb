@@ -122,3 +122,71 @@ dialog::backdrop{background:#12100cd4}
 #art-image{display:block;width:100%;height:auto;max-height:66dvh;object-fit:contain;background:#ede6d9;margin:.75rem 0}
 #art-image[hidden]{display:none}
 #art-origin,#art-error{color:#e3c79d;overflow-wrap:anywhere}
+
+
+#newsletter-reader{width:min(96vw,66rem);background:radial-gradient(ellipse at 50% 68%,#38352a,#232820 72%);border-color:#998156}
+#newsletter-reader[data-view="reading"]{width:min(97vw,82rem);max-height:96dvh;padding:clamp(.5rem,1.1vw,1rem);background:radial-gradient(ellipse at 50% 54%,#3e3528,#1a1d18 79%)}
+#newsletter-reader::backdrop{background:#0d100de6}
+#newsletter-reader .dialog-bar{align-items:center;margin-bottom:.2rem;flex-wrap:wrap;gap:.4rem}
+#newsletter-reader[data-view="reading"] h2{font-size:clamp(1rem,2.1vw,1.5rem);line-height:1.15}
+#newsletter-reader[data-view="reading"] .dialog-bar>div:first-child{flex:1;min-width:8rem}
+.book-actions .book-icon{width:2.35rem;height:2.35rem;padding:0;font:1.5rem/1 system-ui}
+#newsletter-details{position:absolute;z-index:5;top:3.55rem;right:clamp(.5rem,1.2vw,1rem);width:min(26rem,calc(100% - 1rem));padding:.7rem .85rem;border:1px solid #907752;border-radius:.45rem;background:#20261eee;box-shadow:0 .4rem 1.1rem #0009}
+#newsletter-info[hidden],#newsletter-details[hidden]{display:none}
+.book-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+#newsletter-credit{color:#e5c288;font-size:.88rem;margin:.3rem 0 0}
+#newsletter-caption{max-width:75ch;margin:.4rem 0 0;color:#e5dece;font-size:.9rem}
+#newsletter-caption:empty,#newsletter-credit:empty,#newsletter-shelf[hidden],#newsletter-reading[hidden],#newsletter-choose[hidden],#newsletter-page-error:empty{display:none}
+#newsletter-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,8rem),1fr));gap:.8rem .6rem;padding:.75rem .25rem}
+.newsletter-book-choice{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.35rem;min-width:0;padding:.45rem;border-color:transparent;background:#1e201958;text-align:center}
+.newsletter-book-choice strong{font:1rem/1.16 Georgia,serif;overflow-wrap:anywhere}
+.shelf-author{font-size:.72rem;color:#ddcca9}
+.shelf-cover{position:relative;display:block;width:min(100%,7rem);aspect-ratio:.707;border:3px solid #74563b;border-left-width:5px;border-radius:3px 5px 5px 3px;background:#312c22;overflow:hidden;box-shadow:.22rem .2rem 0 #ab9976,.35rem .32rem 0 #574738,0 5px 10px #0008}
+.shelf-cover::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#0006,transparent 11%,transparent 95%,#f1dfb42d)}
+.newsletter-library-link,.newsletter-pagination [aria-pressed="true"]{background:#e2c387;color:#29241b}
+#newsletter-page-error{color:#ffd995}
+.newsletter-pagination{display:flex;align-items:center;justify-content:center;gap:.4rem;margin:.2rem 0 0;flex-wrap:wrap}
+.newsletter-pagination button:disabled{opacity:.43;cursor:default}
+#newsletter-next{background:#e6c58a;color:#2e2518}
+#newsletter-page-status{min-width:6.3rem;text-align:center;font-size:.85rem}
+#newsletter-page{min-width:0;padding:.45rem .4rem .75rem;border-radius:.4rem;background:radial-gradient(ellipse,#51433566,transparent 65%)}
+#newsletter-book{position:relative;margin:0 auto;width:min(100%,75rem,calc(141.48dvh - 14.3rem));aspect-ratio:1.4148;perspective:1050px;transition:translate .72s cubic-bezier(.35,.06,.28,1);isolation:isolate}
+#newsletter-book.is-closed{translate:-25% 0}
+#newsletter-page.is-zoomed{max-height:calc(100dvh - 8.5rem);overflow:auto}
+#newsletter-page.is-zoomed #newsletter-book{width:max(100%,55rem)}
+#newsletter-page.is-zoomed #newsletter-book.is-closed{translate:0 0}
+.book-paper,.book-turn{position:absolute;top:0;width:50%;height:100%}
+.book-paper{background:#f3e6ca;border:1px solid #b39c70;border-radius:3px;box-shadow:0 .21rem 0 #c3ad81,0 .35rem 0 #786043,0 .54rem 0 #4b3025,0 .55rem 1rem #0b0b0ba8;overflow:hidden}
+.book-left{left:0;border-radius:.42rem 0 0 .35rem}
+.book-right{left:50%;border-radius:0 .42rem .35rem 0}
+.book-paper::after{content:"";position:absolute;inset:0;pointer-events:none}
+.book-left::after{background:linear-gradient(90deg,transparent 85%,#5136193d 97%,#29190f80)}
+.book-right::after{background:linear-gradient(90deg,#38231666,#51361926 3%,transparent 13%)}
+.is-closed .book-left,.is-closed .corner-left{visibility:hidden}
+.is-closed .book-right,.turn-cover .book-turn-front{border:4px solid #5c3e2c;border-left-width:7px;border-radius:.35rem .48rem .45rem .35rem;background:#342c21}
+.is-closed .book-right::after{background:linear-gradient(90deg,#1b120e8f,transparent 12%,transparent 94%,#fff1cd35)}
+.book-paper img,.book-turn img,.shelf-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.book-paper img[data-half],.book-turn img[data-half],.shelf-cover img[data-half]{width:200%;max-width:none;object-fit:fill}
+.book-paper img[data-half="right"],.book-turn img[data-half="right"],.shelf-cover img[data-half="right"]{left:-100%;right:auto}
+.book-turn{z-index:3;transform-style:preserve-3d;pointer-events:none}
+.turn-next{left:50%;transform-origin:left center}
+.turn-previous{left:0;transform-origin:right center}
+.book-turn-front,.book-turn-back{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;background:#f3e6ca;box-shadow:0 .18rem .45rem #2f190b61}
+.book-turn-front::after,.book-turn-back::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#43291337,transparent 45%,#53311a25 97%);pointer-events:none}
+.book-turn-back{transform:rotateY(180deg)}
+.book-corner{position:absolute;bottom:.43rem;z-index:2;display:grid;place-items:center;width:clamp(2rem,6vw,2.8rem);height:clamp(2rem,6vw,2.8rem);padding:0;background:#37271ade;color:#ffefcf;border-radius:50%;font:1.8rem/1 Georgia,serif}
+.corner-left{left:.45rem}
+.corner-right{right:.45rem}
+.book-corner:disabled{visibility:hidden}
+@media(max-width:520px){
+  #newsletter-reader{padding:.75rem}
+  #newsletter-caption{font-size:.82rem}
+  #newsletter-details{top:4.8rem}
+  .book-actions .book-icon{width:2rem;height:2rem}
+  #newsletter-reader[data-view="reading"] .dialog-bar>div:first-child{align-self:center}
+  .newsletter-pagination{gap:.32rem}
+  .newsletter-pagination button,.book-actions button{font-size:.8rem;padding:.4rem .46rem}
+  #newsletter-page{padding:.44rem .18rem .85rem}
+  #newsletter-book{width:100%}
+}
+@media(prefers-reduced-motion:reduce){#newsletter-book{transition:none}}
