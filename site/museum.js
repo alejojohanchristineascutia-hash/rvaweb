@@ -1144,6 +1144,7 @@ function createGallery(THREE) {
   const siteObjects = [];
   const gardenVisitors = [];
   const parkBlocks = [];
+  const roamingAnimals = [];
   const warmObjects = new THREE.Group();
   const skyNight = new THREE.Group();
   const lanterns = [];
@@ -1628,6 +1629,74 @@ function createGallery(THREE) {
     }
   }
 
+  function addRoamingAnimal(parent, cat, route) {
+    const animal = new THREE.Group();
+    const color = cat ? 0xb87c49 : 0x936247;
+    const dark = cat ? 0x74482e : 0x583928;
+    const body = addMesh(new THREE.SphereGeometry(1, 10, 8), color, animal, true);
+    body.position.y = .45;
+    body.scale.set(.20, .21, .43);
+    const head = addMesh(new THREE.SphereGeometry(.19, 10, 8), color, animal, true);
+    head.position.set(0, .61, .38);
+    const nose = addMesh(new THREE.SphereGeometry(.06, 8, 6), dark, animal, true);
+    nose.position.set(0, .56, .55);
+    const tail = new THREE.Group();
+    tail.position.set(0, .51, -.35);
+    animal.add(tail);
+    const tailTip = cylinder(.022, .04, .34, dark, tail);
+    tailTip.position.set(0, .075, -.14);
+    tailTip.rotation.x = -Math.PI * .34;
+    const legs = [];
+    for (const side of [-1, 1]) {
+      const ear = addMesh(new THREE.ConeGeometry(.088, cat ? .21 : .14, 4), dark, animal, true);
+      ear.position.set(side * .122, .75, .38);
+      ear.rotation.z = -side * (cat ? .16 : .83);
+      for (const end of [-1, 1]) {
+        const leg = new THREE.Group();
+        leg.position.set(side * .14, .37, end * .25);
+        cylinder(.042, .047, .34, dark, leg).position.y = -.17;
+        animal.add(leg);
+        legs.push({ leg, diagonal: side * end });
+      }
+    }
+    animal.scale.setScalar(cat ? .65 : 1);
+    const [x, z] = route[0];
+    animal.position.set(x, groundLevel(x, z), z);
+    parent.add(animal);
+    roamingAnimals.push({ animal, route, legs, tail, next: 1, direction: 1,
+      pause: cat ? 1.8 : .6, speed: cat ? .76 : 1.1, stride: 0 });
+  }
+
+  function animateAnimals(dt) {
+    for (const pet of roamingAnimals) {
+      const { animal, route, legs, tail } = pet;
+      const [x, z] = route[pet.next];
+      const dx = x - animal.position.x, dz = z - animal.position.z;
+      const distance = Math.hypot(dx, dz);
+      const step = pet.speed * dt;
+      const moving = pet.pause <= 0 && distance > step;
+      if (pet.pause > 0) {
+        pet.pause -= dt;
+      } else if (!moving) {
+        animal.position.set(x, groundLevel(x, z), z);
+        pet.pause = .4 + Math.random() * 2;
+        if (Math.random() < .25) pet.direction *= -1;
+        pet.next = (pet.next + pet.direction + route.length) % route.length;
+      } else {
+        animal.position.x += dx * step / distance;
+        animal.position.z += dz * step / distance;
+        animal.position.y = groundLevel(animal.position.x, animal.position.z);
+        const turn = Math.atan2(dx, dz) - animal.rotation.y;
+        animal.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 7);
+        pet.stride += step * 13;
+      }
+      for (const { leg, diagonal } of legs) {
+        leg.rotation.x = moving ? Math.sin(pet.stride) * diagonal * .46 : 0;
+      }
+      tail.rotation.y = Math.sin(worldTime * 4 + pet.speed) * .25;
+    }
+  }
+
   function buildPark() {
     const garden = new THREE.Group();
     scene.add(garden);
@@ -1719,6 +1788,8 @@ function createGallery(THREE) {
     buildGardenStair(garden);
     buildFestival(garden);
     settleGarden(garden,glowStart);
+    addRoamingAnimal(garden, false, [[-2.2, 40], [-2.2, 35], [-.6, 32], [-.7, 39]]);
+    addRoamingAnimal(garden, true, [[-9.6, -29.2], [-9.5, -34], [-10.2, -38], [-10.7, -33]]);
     campusVisitors(garden);
     festivalWalkers(garden);
     marker(garden, 16.2, -33.6, 0, "Parol Workshop",
@@ -1785,7 +1856,10 @@ function createGallery(THREE) {
   }
 
   function animatePark(dt) {
-    if (!reduceMotion.matches) worldTime += dt;
+    if (!reduceMotion.matches) {
+      worldTime += dt;
+      animateAnimals(dt);
+    }
     for (const { group, baseX, baseY, baseZ, phase, rate, heading, reach } of lanterns) {
       const drift = worldTime * rate + phase;
       const along = Math.sin(drift) * reach;
