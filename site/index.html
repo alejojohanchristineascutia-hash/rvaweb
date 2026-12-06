@@ -11,9 +11,18 @@
 <header class="hud">
   <div><h1 id="title">3D Museum</h1><p id="progress"></p></div>
   <nav aria-label="Museum navigation">
-    <button id="sound-toggle" aria-pressed="false" hidden>Audio off</button>
-    <button id="lobby-button" hidden>Lobby</button>
-    <button id="directory-button" disabled>Exhibits</button>
+    <button id="sound-toggle" type="button" aria-label="Audio" aria-pressed="false" title="Enable audio" hidden>
+      <span class="hud-icon audio-icon" aria-hidden="true">♪</span>
+    </button>
+    <button id="lobby-button" type="button" aria-label="Lobby" title="Lobby" hidden>
+      <span class="hud-icon home-icon" aria-hidden="true">⌂</span>
+    </button>
+    <button id="map-button" type="button" aria-label="Map" aria-haspopup="dialog" title="Map" hidden>
+      <span class="hud-icon folded-map-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+    </button>
+    <button id="directory-button" type="button" aria-label="Exhibits" aria-haspopup="dialog" title="Exhibits" disabled>
+      <span class="hud-icon exhibits-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
   </nav>
 </header>
 <section id="startup" aria-labelledby="startup-title" role="status">
@@ -22,18 +31,31 @@
 </section>
 <div id="reticle" aria-hidden="true"></div>
 <div id="prompt" role="status"></div>
-<div class="touch" id="touch" hidden>
-  <div class="pad">
-    <button data-move="KeyW" aria-label="Forward">↑</button>
-    <button data-move="KeyA" aria-label="Left">←</button>
-    <button data-move="KeyS" aria-label="Backward">↓</button>
-    <button data-move="KeyD" aria-label="Right">→</button>
+<div class="visitor-controls" id="visitor-controls" hidden>
+  <div class="movement-controls">
+    <div id="movement-pad" class="movement-pad" aria-hidden="true" title="Drag to move">
+      <i></i>
+    </div>
+    <span class="keyboard-movement"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span>
   </div>
-  <div class="touch-actions">
-    <button data-move="ShiftLeft" aria-label="Hold to sprint">Sprint</button>
-    <button id="touch-open">Interact</button>
+  <div class="walk-controls">
+    <nav class="walk-bar" aria-label="Walking controls">
+      <button id="turn-around" type="button">Turn around</button>
+      <button id="walk-back" type="button">Back</button>
+      <div class="walk-location"><span>Current location</span><strong id="walk-location">Front Plaza</strong></div>
+      <button id="walk-forward" type="button">Walk forward</button>
+    </nav>
+  </div>
+  <div class="touch-actions" id="touch-actions" hidden>
+    <button data-move="ShiftLeft" aria-label="Hold to sprint" title="Hold to sprint"><span aria-hidden="true">⇈</span></button>
+    <button id="touch-open" aria-label="Interact" title="Interact"><span aria-hidden="true">✦</span></button>
   </div>
 </div>
+<aside id="route-guide" hidden aria-label="Walking directions">
+  <span id="route-arrow" aria-hidden="true">↑</span>
+  <div><strong id="route-destination"></strong><p id="route-instruction" role="status"></p></div>
+  <button id="route-cancel" aria-label="Stop walking directions">×</button>
+</aside>
 <p id="tour-status" role="status" hidden></p>
 <aside id="voice-caption" role="status" aria-live="polite" hidden>
   <span id="voice-name"></span><p id="voice-text" lang="fil"></p>
@@ -50,14 +72,34 @@
     <p id="welcome-help" role="status">Preparing the exhibition…</p>
   </div>
 </dialog>
+<dialog id="museum-map" aria-labelledby="map-title">
+  <div class="dialog-bar">
+    <h2 id="map-title">Museum map</h2>
+    <button type="button" data-close aria-label="Close map">Close</button>
+  </div>
+  <div class="map-controls">
+    <div role="group" aria-label="Map floor">
+      <button type="button" data-map-floor="0" aria-pressed="true">Ground floor</button>
+      <button type="button" data-map-floor="1" aria-pressed="false">Second floor</button>
+    </div>
+    <p id="map-location" role="status"></p>
+  </div>
+  <div id="map-plan" class="map-plan">
+    <canvas id="map-canvas" aria-label="Architectural plan of the museum" aria-describedby="map-galleries"></canvas>
+    <span class="map-compass" aria-hidden="true">↑<small>N</small></span>
+  </div>
+  <p id="map-galleries" class="screen-reader-text"></p>
+</dialog>
 <dialog id="directory" aria-labelledby="directory-title">
   <div class="dialog-bar">
     <h2 id="directory-title">Exhibits</h2>
     <button data-close aria-label="Close exhibits">Close</button>
   </div>
-  <label for="rooms">Gallery</label>
-  <select id="rooms"></select>
-  <button id="visit">Go to gallery</button>
+  <div class="exhibit-picker">
+    <label for="rooms">Gallery</label>
+    <select id="rooms"></select>
+    <button id="visit">Start walking route</button>
+  </div>
   <div id="exhibits"></div>
 </dialog>
 <dialog id="artwork" aria-labelledby="art-title">
