@@ -1,0 +1,31 @@
+name: Auto-merge team pushes
+
+on:
+  push:
+    branches:
+      - johan
+      - layout/overall
+      - room/artworks
+      - room/cmm-plots
+      - room/newsletter
+      - room/photography
+      - room/poster
+      - room/rs-maps
+      - room/tropmet-post
+    paths-ignore:
+      - '.github/workflows/team-branch-push.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  request-merge:
+    if: github.ref_type == 'branch' && github.ref_name != 'main' && !github.event.deleted
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request merge and deployment from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEAM_BRANCH: ${{ github.ref_name }}
+        run: gh workflow run merge-and-publish.yml --repo "$GITHUB_REPOSITORY" --ref main -f branch="$TEAM_BRANCH"

@@ -1,0 +1,105 @@
+name: Merge and publish museum
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Team branch to merge. Leave blank to publish main.
+        type: string
+
+concurrency:
+  group: museum-pages
+  queue: max
+
+permissions: {}
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.prepare.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge into main
+        id: prepare
+        env:
+          TEAM_BRANCH: ${{ inputs.branch }}
+        shell: bash
+        run: |
+          case "$TEAM_BRANCH" in
+            '')
+              echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+            johan|layout/overall|room/artworks|room/cmm-plots|room/newsletter|room/photography|room/poster|room/rs-maps|room/tropmet-post)
+              ;;
+            *)
+              echo "::error::Choose one of the existing team branches."
+              exit 1
+              ;;
+          esac
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags origin "refs/heads/$TEAM_BRANCH"
+          team_commit=$(git rev-parse FETCH_HEAD)
+
+          for attempt in 1 2 3; do
+            git fetch --no-tags origin refs/heads/main
+            git reset --hard FETCH_HEAD
+
+            if ! git merge --no-ff -m "Auto-merge $TEAM_BRANCH into main" "$team_commit"; then
+              echo "::error::Git could not merge $TEAM_BRANCH into main. Resolve its conflicts and push again."
+              exit 1
+            fi
+            if ! git diff --quiet FETCH_HEAD HEAD -- .github; then
+              echo "::error::Changes under .github must be merged separately on main."
+              exit 1
+            fi
+            if [[ ! -f index.html || ! -f site/index.html || ! -f site/museum.js ]]; then
+              echo "::error::The merged code is missing a museum entry point."
+              exit 1
+            fi
+
+            if git push origin HEAD:refs/heads/main; then
+              echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Could not update main on attempt $attempt."
+          done
+
+          echo "::error::Could not push to main. Check branch rules and rerun this workflow."
+          exit 1
+
+  publish:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+      - name: Collect the static museum
+        run: |
+          mkdir "$RUNNER_TEMP/museum-pages"
+          cp -r index.html site "$RUNNER_TEMP/museum-pages/"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/museum-pages
+      - uses: actions/deploy-pages@v4
+        id: deployment
