@@ -11,7 +11,7 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
     ? { x: Math.max(...galleries.map(wing => hallX + wing.depth)) + 4, top: -34, bottom: 20 }
     : { x: 51, top: -58, bottom: 58 };
   const view = canvas.getBoundingClientRect();
-  if (!view.width || !view.height) return;
+  if (!view.width || !view.height) return [];
   const resolution = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(view.width * resolution);
   canvas.height = Math.round(view.height * resolution);
@@ -19,6 +19,12 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
   const scale = Math.min((view.width - 14) / (2 * bounds.x), (view.height - 14) / (bounds.bottom - bounds.top));
   const centerX = view.width / 2;
   const centerZ = (bounds.top + bounds.bottom) / 2;
+  const offsetZ = view.height / 2 - centerZ * scale;
+  const destinations = [];
+  function destination(id, name, x, z, width, height) {
+    destinations.push({ id, name, left: centerX + x * scale, top: offsetZ + z * scale,
+      width: width * scale, height: height * scale });
+  }
   ctx.setTransform(scale * resolution, 0, 0, scale * resolution,
     centerX * resolution, (view.height / 2 - centerZ * scale) * resolution);
 
@@ -104,10 +110,17 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
     label("Reflecting pool", 0, -38.8, 23);
     label("Parol Pavilion", 18, -32.1, 21);
     label("Front Plaza", 0, 38.5, 28, "#29231a", 13);
+    label("Rear Garden", 0, -23.1, 23, "#29231a", 13);
+    destination("front-plaza", "Front Plaza", -15.55, 17.3, 31.1, 36.7);
+    destination("rear-garden", "Rear Garden", -17, -26.175, 34, 6.15);
+    destination("pool", "Reflecting pool", -7.5, -40.5, 15, 13.1);
+    destination("pavilion", "Parol Pavilion", 11, -41, 14, 11.5);
   } else {
     tiles(6, gardenStair.top, 10, -hallZ - gardenStair.top);
     stair(gardenStair.x, gardenStair.half, gardenStair.bottom, gardenStair.top);
     label("Garden stairs", gardenStair.x + 10.5, -25, 18);
+    destination("garden-stairs", "Garden stairs", gardenStair.x - gardenStair.half,
+      gardenStair.bottom, 18, gardenStair.top - gardenStair.bottom);
   }
 
   tiles(-hallX, -hallZ, hallX * 2, hallZ * 2);
@@ -121,6 +134,11 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
   }
   stair(0, stairHalf, stairTop, stairBottom);
   label(floor ? "Second Floor" : "Grand Lobby", 0, 11.2, 24, "#352919", 13);
+  const lobbyStart = floor ? atriumSouth : stairBottom;
+  destination(floor ? "second-floor" : "lobby", floor ? "Second Floor" : "Grand Lobby",
+    -hallX, lobbyStart, hallX * 2, hallZ - lobbyStart);
+  destination(floor ? "upper-landing" : "lower-landing", "Grand Staircase",
+    -stairHalf, stairTop, stairHalf * 2, stairBottom - stairTop);
   for (const side of [-1, 1]) {
     for (const z of columnRows) {
       if (side > 0 && z === -.25) continue;
@@ -141,6 +159,7 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
       line(gateX, unpainted, gateX, wing.z - 1.65, ink.wall, .48);
       unpainted = wing.z + 1.65;
       label(wing.name, gateX + side * wing.depth / 2, wing.z, wing.depth - 1.5, "#fff4d8", 13);
+      destination(wing.index, wing.name, left, front, wing.depth, width);
     }
     line(gateX, unpainted, gateX, hallZ, ink.wall, .48);
   }
@@ -172,4 +191,5 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
     ctx.fill();
     ctx.restore();
   }
+  return destinations;
 }
