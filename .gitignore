@@ -1,0 +1,20 @@
+# Original export artifacts, preserved locally
+/archive/
+
+# Machine-specific Python location
+/museum-python.txt
+
+# Python and notebook caches
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Local secrets and operating system files
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+Desktop.ini

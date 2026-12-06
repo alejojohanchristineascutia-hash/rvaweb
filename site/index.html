@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GEC 22.4-READING VISUAL ARTS · from physical to digital</title>
+<link rel="stylesheet" href="./museum.css">
+</head>
+<body>
+<main id="view" aria-label="First-person 3D gallery"></main>
+<header class="hud">
+  <div><h1 id="title">3D Museum</h1><p id="progress"></p></div>
+  <nav aria-label="Museum navigation">
+    <button id="sound-toggle" aria-pressed="false" hidden>Audio off</button>
+    <button id="lobby-button" hidden>Lobby</button>
+    <button id="directory-button" disabled>Exhibits</button>
+  </nav>
+</header>
+<section id="startup" aria-labelledby="startup-title" role="status">
+  <h2 id="startup-title">Starting the museum</h2>
+  <p id="startup-message">If this stays on screen, open the museum with the Windows launcher or visit the published site.</p>
+</section>
+<div id="reticle" aria-hidden="true"></div>
+<div id="prompt" role="status"></div>
+<div class="touch" id="touch" hidden>
+  <div class="pad">
+    <button data-move="KeyW" aria-label="Forward">↑</button>
+    <button data-move="KeyA" aria-label="Left">←</button>
+    <button data-move="KeyS" aria-label="Backward">↓</button>
+    <button data-move="KeyD" aria-label="Right">→</button>
+  </div>
+  <div class="touch-actions">
+    <button data-move="ShiftLeft" aria-label="Hold to sprint">Sprint</button>
+    <button id="touch-open">Interact</button>
+  </div>
+</div>
+<p id="tour-status" role="status" hidden></p>
+<aside id="voice-caption" role="status" aria-live="polite" hidden>
+  <span id="voice-name"></span><p id="voice-text" lang="fil"></p>
+</aside>
+<footer id="guide"></footer>
+<dialog id="welcome" aria-labelledby="welcome-title" open>
+  <div class="opening-content">
+    <div class="opening-ornament" aria-hidden="true"><i></i><b></b><i></i></div>
+    <p class="opening-course">GEC 22.4-READING VISUAL ARTS</p>
+    <h1 id="welcome-title">“from physical to digital”</h1>
+    <p class="opening-credit">online arts exhibition by <strong>BS-Meteorology-4</strong></p>
+    <button id="enter" disabled>Enter exhibition</button>
+    <button id="browse" hidden>Browse exhibits</button>
+    <p id="welcome-help" role="status">Preparing the exhibition…</p>
+  </div>
+</dialog>
+<dialog id="directory" aria-labelledby="directory-title">
+  <div class="dialog-bar">
+    <h2 id="directory-title">Exhibits</h2>
+    <button data-close aria-label="Close exhibits">Close</button>
+  </div>
+  <label for="rooms">Gallery</label>
+  <select id="rooms"></select>
+  <button id="visit">Go to gallery</button>
+  <div id="exhibits"></div>
+</dialog>
+<dialog id="artwork" aria-labelledby="art-title">
+  <div class="dialog-bar">
+    <h2 id="art-title"></h2>
+    <button data-close aria-label="Close exhibit">Close</button>
+  </div>
+  <p id="art-origin"></p>
+  <p id="art-error" role="status"></p>
+  <img id="art-image" alt="">
+  <a id="original" target="_blank" rel="noopener">Open full-resolution PNG ↗</a>
+</dialog>
+<dialog id="place-card" aria-labelledby="place-title">
+  <div class="dialog-bar">
+    <h2 id="place-title"></h2>
+    <button data-close aria-label="Close information">Close</button>
+  </div>
+  <p id="place-body"></p>
+  <button id="place-action" hidden></button>
+</dialog>
+<dialog id="parol-workshop" aria-labelledby="workshop-title">
+  <div class="dialog-bar"><h2 id="workshop-title">Make a Parol</h2><button data-close>Close</button></div>
+  <div class="mode-choices">
+    <label>Pattern <select id="parol-pattern"><option value="5">Five-point star</option><option value="8">Eight-point star</option></select></label>
+    <label>Color <select id="parol-color"><option value="gold">Amber</option><option value="ruby">Red</option><option value="teal">Teal</option></select></label>
+  </div>
+  <p id="workshop-feedback" role="status"></p>
+  <button id="launch-parol">Release parol</button>
+</dialog>
+<noscript>Enable JavaScript to explore the museum.</noscript>
+<script id="collection" type="application/json">{"title": "RVA 3D Museum", "rooms": [{"name": "Artworks", "items": [{"title": "Unnamed 2", "folder": "Artworks", "aspect": 1.0, "url": "./artworks/01%20Artworks/01%20Unnamed_2.png"}, {"title": "Unnamed 6", "folder": "Artworks", "aspect": 0.8152173913043478, "url": "./artworks/01%20Artworks/02%20Unnamed_6.png"}, {"title": "BU BeyoU", "folder": "Artworks", "aspect": 0.75, "url": "./artworks/01%20Artworks/03%20BU_BeyoU.png"}, {"title": "Kokomi", "folder": "Artworks", "aspect": 1.617693522906793, "url": "./artworks/01%20Artworks/04%20Kokomi.png"}, {"title": "Unnamed 5", "folder": "Artworks", "aspect": 0.9417040358744395, "url": "./artworks/01%20Artworks/05%20Unnamed_5.png"}, {"title": "Unnamed 4", "folder": "Artworks", "aspect": 0.75, "url": "./artworks/01%20Artworks/06%20Unnamed_4.png"}, {"title": "Twice As Warm", "folder": "Artworks", "aspect": 0.706984667802385, "url": "./artworks/01%20Artworks/07%20Twice%20As%20Warm.png"}, {"title": "Unnamed 3", "folder": "Artworks", "aspect": 2.2222222222222223, "url": "./artworks/01%20Artworks/08%20Unnamed_3.png"}, {"title": "SLPRSD 2 Hann", "folder": "Artworks", "aspect": 1.0, "url": "./artworks/01%20Artworks/09%20SLPRSD_2_Hann.png"}, {"title": "Unnamed 1", "folder": "Artworks", "aspect": 1.2794117647058822, "url": "./artworks/01%20Artworks/10%20Unnamed_1.png"}]}, {"name": "CMM Plots", "items": [{"title": "1) Layers of Rain  The Vertical Structure of Precipitation", "folder": "CMM Plots", "aspect": 1.4065040650406504, "url": "./artworks/02%20CMM%20Plots/01%201%29%20Layers%20of%20Rain_%20The%20Vertical%20Structure%20of%20Precipitation.png"}, {"title": "2) A Cloud s Inner World  Exploring the Microphysics of Stratocumulus Drizzle", "folder": "CMM Plots", "aspect": 1.9799627213420317, "url": "./artworks/02%20CMM%20Plots/02%202%29%20A%20Cloud_s%20Inner%20World_%20Exploring%20the%20Microphysics%20of%20Stratocumulus%20Drizzle.png"}, {"title": "3) The Storm\u2019s Hidden Layers  Exploring the Structure of Atmospheric Moisture", "folder": "CMM Plots", "aspect": 1.3913143382352942, "url": "./artworks/02%20CMM%20Plots/03%203%29%20The%20Storm%E2%80%99s%20Hidden%20Layers_%20Exploring%20the%20Structure%20of%20Atmospheric%20Moisture.png"}, {"title": "4) A Storm\u2019s Thermal Heart  Exploring the Vertical Structure of Temperature Anomalies", "folder": "CMM Plots", "aspect": 1.4005544005544006, "url": "./artworks/02%20CMM%20Plots/04%204%29%20A%20Storm%E2%80%99s%20Thermal%20Heart_%20Exploring%20the%20Vertical%20Structure%20of%20Temperature%20Anomalies.png"}, {"title": "5) The Storm\u2019s Engine  Tracking Heat Energy and the Shrinking Eye", "folder": "CMM Plots", "aspect": 1.3323996265172735, "url": "./artworks/02%20CMM%20Plots/05%205%29%20The%20Storm%E2%80%99s%20Engine_%20Tracking%20Heat%20Energy%20and%20the%20Shrinking%20Eye.png"}, {"title": "6) A Storm\u2019s Breath  Exploring the Vertical Evolution of Wind", "folder": "CMM Plots", "aspect": 0.8785822021116139, "url": "./artworks/02%20CMM%20Plots/06%206%29%20A%20Storm%E2%80%99s%20Breath_%20Exploring%20the%20Vertical%20Evolution%20of%20Wind.png"}, {"title": "7) Architectural Design of a Storm Echoes of a Tempest", "folder": "CMM Plots", "aspect": 2.7686116700201207, "url": "./artworks/02%20CMM%20Plots/07%207%29%20Architectural%20Design%20of%20a%20Storm%20Echoes%20of%20a%20Tempest.png"}]}, {"name": "Newsletter", "items": [{"title": "Junio Newsletter", "folder": "Newsletter", "aspect": 0.7070833333333333, "url": "./artworks/03%20Newsletter/01%20Junio_Newsletter.png", "spreadUrl": "./artworks/reading/03%20Newsletter/01%20Junio_Newsletter.png"}, {"title": "Sodsod Newsletter", "folder": "Newsletter", "aspect": 1.412595644496763, "url": "./artworks/03%20Newsletter/02%20Sodsod_Newsletter.png"}, {"title": "Pandes Newsletter", "folder": "Newsletter", "aspect": 0.7070833333333333, "url": "./artworks/03%20Newsletter/03%20Pandes_Newsletter.png"}, {"title": "Silva Newsletter", "folder": "Newsletter", "aspect": 1.4101057579318448, "url": "./artworks/03%20Newsletter/04%20Silva_Newsletter.png"}, {"title": "Ibarra Newsletter", "folder": "Newsletter", "aspect": 0.7079166666666666, "url": "./artworks/03%20Newsletter/05%20Ibarra_Newsletter.png"}, {"title": "Ludovice Newsletter", "folder": "Newsletter", "aspect": 0.7070833333333333, "url": "./artworks/03%20Newsletter/06%20Ludovice_Newsletter.png"}, {"title": "Camano Newsletter", "folder": "Newsletter", "aspect": 0.7070833333333333, "url": "./artworks/03%20Newsletter/07%20Camano_Newsletter.png"}, {"title": "Vargas Newsletter", "folder": "Newsletter", "aspect": 0.7070833333333333, "url": "./artworks/03%20Newsletter/08%20Vargas_Newsletter.png"}, {"title": "Cantoria Newsletter", "folder": "Newsletter", "aspect": 0.7070833333333333, "url": "./artworks/03%20Newsletter/09%20Cantoria_Newsletter.png"}, {"title": "Largado Newsletter", "folder": "Newsletter", "aspect": 0.7066666666666667, "url": "./artworks/03%20Newsletter/10%20Largado_Newsletter.png"}]}, {"name": "Photography", "items": [{"title": "The Golden Hour", "folder": "Photography", "aspect": 0.75, "url": "./artworks/04%20Photography/01%20The%20Golden%20Hour.png"}, {"title": "6129931622007558121", "folder": "Photography", "aspect": 1.7753120665742026, "url": "./artworks/04%20Photography/02%206129931622007558121.png"}, {"title": "6129931622007558056", "folder": "Photography", "aspect": 1.5, "url": "./artworks/04%20Photography/03%206129931622007558056.png"}, {"title": "Rays of Evenfall", "folder": "Photography", "aspect": 0.7529411764705882, "url": "./artworks/04%20Photography/04%20Rays%20of%20Evenfall.png"}, {"title": "6129931622007558188", "folder": "Photography", "aspect": 0.75, "url": "./artworks/04%20Photography/05%206129931622007558188.png"}, {"title": "6287295757698141295", "folder": "Photography", "aspect": 1.5005861664712778, "url": "./artworks/04%20Photography/06%206287295757698141295.png"}, {"title": "20260708 184639", "folder": "Photography", "aspect": 1.3333333333333333, "url": "./artworks/04%20Photography/07%2020260708_184639.png"}, {"title": "6255661008571976831", "folder": "Photography", "aspect": 1.3333333333333333, "url": "./artworks/04%20Photography/08%206255661008571976831.png"}, {"title": "IMG 20230813 181200", "folder": "Photography", "aspect": 0.75, "url": "./artworks/04%20Photography/09%20IMG_20230813_181200.png"}, {"title": "6129931622007558120", "folder": "Photography", "aspect": 2.3175965665236054, "url": "./artworks/04%20Photography/10%206129931622007558120.png"}]}, {"name": "Poster", "items": [{"title": "Silva (Eyes of the World Tour)", "folder": "Poster", "aspect": 0.6967455621301775, "url": "./artworks/05%20Poster/01%20Silva%20%28Eyes%20of%20the%20World%20Tour%29.png"}, {"title": "Borbe (In My A-ra)", "folder": "Poster", "aspect": 0.7405959941377626, "url": "./artworks/05%20Poster/02%20Borbe%20%28In%20My%20A-ra%29.png"}, {"title": "Dometita (Grace in Motion)", "folder": "Poster", "aspect": 0.654, "url": "./artworks/05%20Poster/03%20Dometita%20%28Grace%20in%20Motion%29.png"}, {"title": "Alejo (ReWrite)", "folder": "Poster", "aspect": 0.6497313141182218, "url": "./artworks/05%20Poster/04%20Alejo%20%28ReWrite%29.png"}, {"title": "Aguinillo (Break the Code  The CODEXR)", "folder": "Poster", "aspect": 0.6205405405405405, "url": "./artworks/05%20Poster/05%20Aguinillo%20%28Break%20the%20Code_%20The%20CODEXR%29.png"}, {"title": "Ibarra (Checkmate)", "folder": "Poster", "aspect": 0.6398046398046398, "url": "./artworks/05%20Poster/06%20Ibarra%20%28Checkmate%29.png"}, {"title": "Gumba (Where Dreams Take the Stage)", "folder": "Poster", "aspect": 0.7276666666666667, "url": "./artworks/05%20Poster/07%20Gumba%20%28Where%20Dreams%20Take%20the%20Stage%29.png"}, {"title": "Braceno (Encore)", "folder": "Poster", "aspect": 0.7022900763358778, "url": "./artworks/05%20Poster/08%20Braceno%20%28Encore%29.png"}, {"title": "Ludovice (Serenade in PINK)", "folder": "Poster", "aspect": 0.6774193548387096, "url": "./artworks/05%20Poster/09%20Ludovice%20%28Serenade%20in%20PINK%29.png"}, {"title": "Detecio (CJ Live  Where Music Comes Alive)", "folder": "Poster", "aspect": 0.64599609375, "url": "./artworks/05%20Poster/10%20Detecio%20%28CJ%20Live_%20Where%20Music%20Comes%20Alive%29.png"}]}, {"name": "RS Maps", "items": [{"title": "BOHOL Tourism DEM", "folder": "RS Maps", "aspect": 1.7777777777777777, "url": "./artworks/06%20RS%20Maps/01%20BOHOL_Tourism_DEM.png", "pdfUrl": "./artworks/06%20RS%20Maps/01%20BOHOL_Tourism_DEM.pdf"}, {"title": "Ocean Meets Skies (Manila Bay)", "folder": "RS Maps", "aspect": 1.7777777777777777, "url": "./artworks/06%20RS%20Maps/02%20Ocean%20Meets%20Skies%20%28Manila%20Bay%29.png"}, {"title": "Shifting Grounds Mapping the Fragility of the Land in Itogon, Benguet", "folder": "RS Maps", "aspect": 0.7500444444444444, "url": "./artworks/06%20RS%20Maps/03%20Shifting%20Grounds%20Mapping%20the%20Fragility%20of%20the%20Land%20in%20Itogon%2C%20Benguet.png"}, {"title": "Remote Sensing-Based Analysis of Watershed Changes and Flood Vulnerability in Negros Occidental from 2021-2024", "folder": "RS Maps", "aspect": 1.3333333333333333, "url": "./artworks/06%20RS%20Maps/04%20Remote%20Sensing-Based%20Analysis%20of%20Watershed%20Changes%20and%20Flood%20Vulnerability%20in%20Negros%20Occidental%20from%202021-2024.png"}, {"title": "Carmen s Cones and Contours", "folder": "RS Maps", "aspect": 0.70704, "url": "./artworks/06%20RS%20Maps/05%20Carmen_s%20Cones%20and%20Contours.png"}, {"title": "Highs of the Heartland  Mapping Elevation Across Masbate", "folder": "RS Maps", "aspect": 1.4141976536090675, "url": "./artworks/06%20RS%20Maps/06%20Highs%20of%20the%20Heartland_%20Mapping%20Elevation%20Across%20Masbate.png"}, {"title": "A Matter of Degrees Tracing Land Surface Temperature Changes in Sorsogon (2022\u20132025)", "folder": "RS Maps", "aspect": 2.9931034482758623, "url": "./artworks/06%20RS%20Maps/07%20A%20Matter%20of%20Degrees%20Tracing%20Land%20Surface%20Temperature%20Changes%20in%20Sorsogon%20%282022%E2%80%932025%29.png"}]}, {"name": "TropMet Post", "items": [{"title": "Sodsod TropMet fb post", "folder": "TropMet Post", "aspect": 1.3333333333333333, "url": "./artworks/07%20TropMet%20Post/01%20Sodsod_TropMet_fb%20post.png"}]}], "dialogueLines": {"bumbong": "Magandang gabi po! Mainit pa ang puto bumbong. May niyog at asukal din po.", "bibingka": "Bagong luto po ang bibingka. May keso at itlog na maalat!", "kakanin": "Bibingka, sapin-sapin, at kutsinta po! Pili na kayo.", "sorbetero": "Sorbetes po! May ube, keso, at tsokolate!", "kid": "Tara! Habulin mo ako hanggang sa mga parol!", "harana": "Magandang gabi! May munting harana kami para sa inyo.", "docent": "Maligayang Pasko! Halina po sa loob. Samahan ko po kayo sa mga galeriya.", "guest": "Ang ganda ng mga parol! Tara, tingnan natin ang mga obra sa loob."}}</script>
+<script>
+  const startupTitle = document.getElementById("startup-title");
+  const startupMessage = document.getElementById("startup-message");
+  if (location.protocol === "file:") {
+    document.getElementById("welcome").close();
+    startupTitle.textContent = "Open the museum with Launch_Museum.cmd";
+    startupMessage.textContent =
+      "Go back to the export folder and double-click Launch_Museum.cmd. Its browser tab opens the museum at a local web address.";
+  } else {
+    const museum = document.createElement("script");
+    museum.type = "module";
+    museum.src = "./museum.js";
+    museum.addEventListener("error", () => {
+      document.getElementById("welcome").close();
+      startupTitle.textContent = "The museum files could not load";
+      startupMessage.textContent =
+        "For a local visit, run Launch_Museum.cmd. If this is a published page, upload the complete Museum_Website.zip.";
+    });
+    document.head.append(museum);
+  }
+</script>
+</body>
+</html>
