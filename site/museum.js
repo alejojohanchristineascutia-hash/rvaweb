@@ -1,5 +1,7 @@
+import { title, dialogueLines } from "./museum-config.js";
+import { rooms } from "./rooms/index.js";
+
 const byId = (id) => document.getElementById(id);
-const { title, rooms, dialogueLines } = JSON.parse(byId("collection").textContent);
 const view = byId("view");
 const welcome = byId("welcome");
 const directory = byId("directory");
@@ -12,15 +14,7 @@ const viewed = new Set();
 const keys = new Set();
 let currentRoom = -1;
 let currentLocation = "Front Plaza";
-const wingPlan = {
-  "Artworks":      { floor: 0, side: -1, z: -7.25, layout: "salon" },
-  "CMM Plots":     { floor: 1, side: -1, z: -7.25, layout: "plots" },
-  "Newsletter":    { floor: 0, side: -1, z: 7.25, layout: "reading" },
-  "Photography":   { floor: 0, side: 1, z: -7.25, layout: "photo" },
-  "Poster":        { floor: 0, side: 1, z: 7.25, layout: "poster" },
-  "RS Maps":       { floor: 1, side: 1, z: -7.25, layout: "maps" },
-  "TropMet Post":  { floor: 1, side: -1, z: 7.25, layout: "spotlight" },
-};
+
 let engine;
 let returnToDirectory = false;
 
@@ -30,7 +24,7 @@ for (const floor of [0, 1]) {
   const section = document.createElement("optgroup");
   section.label = floor ? "Second floor · Mezzanine" : "Ground floor · Grand Lobby";
   for (const [index, room] of rooms.entries()) {
-    if (wingPlan[room.name].floor === floor) section.append(new Option(room.name, index));
+    if (room.placement.floor === floor) section.append(new Option(room.name, index));
   }
   roomSelect.append(section);
 }
@@ -190,7 +184,7 @@ function createGallery(THREE) {
   const columnRows = [-12.30, -.25, 12.3];
   const lobbyVisitors = [];
   const wings = rooms.map((room, index) => ({
-    ...wingPlan[room.name], index, fixtures: [], targets: [], visitors: [], textureQueue: [],
+    ...room.placement, index, fixtures: [], targets: [], visitors: [], textureQueue: [],
     depth: Math.max(11.8, 5.9 + Math.ceil(Math.max(0, room.items.length - 1) / 2) * 3.12),
   }));
   let surface = "plaza";
@@ -467,15 +461,6 @@ function createGallery(THREE) {
       x * wing.side < hallX + wing.depth - .32);
   }
 
-  const galleryLooks = {
-    salon:     { wall:0x7a8a76, panel:0x244b3e, trim:0xb8955c, beam:0xffd9a8, spacing:3.08 },
-    plots:     { wall:0x58636a, panel:0x303a43, trim:0x9aadb4, beam:0xf4f7ff, spacing:3.02 },
-    reading:   { wall:0xd2b38b, panel:0x6e4836, trim:0xb9955c, beam:0xffdba0, spacing:3.08 },
-    photo:     { wall:0x304f67, panel:0x203545, trim:0x819baa, beam:0xe7eefc, spacing:3.72 },
-    poster:    { wall:0xb48d7f, panel:0x653e42, trim:0xc4a479, beam:0xffebd1, spacing:3.18 },
-    maps:      { wall:0x899790, panel:0x465e59, trim:0xb4c1b3, beam:0xf1f7f4, spacing:3.13 },
-    spotlight: { wall:0x9b906f, panel:0x5a5438, trim:0xd4b976, beam:0xffe3ac, spacing:3.14 },
-  };
   const lobbyFixtures = [];
   let galleryFixtures;
   let galleryLighting;
@@ -614,39 +599,13 @@ function createGallery(THREE) {
   }
 
   function makeGalleryFurniture(wing, room, look) {
-    const {layout} = wing;
-    const hero = room.items[0];
-    if (layout === "salon") {
-      floorMat(4.45, 2.36, 0, -depth + 4.40, 0x475245);
-      galleryBench(0, -depth + 4.20, 3.15);
-    } else if (layout === "plots") {
-      const counter = displayTable(0, -depth * .53, 1.53, 4.34, .91);
-      box(1.37,.045,4.07,0,.93,0,0x46545a,counter);
-      for (const side of [-1,1]) {
-        box(.058,.015,3.9,side*.64,.962,0,0xa2afb5,counter);
-      }
-    } else if (layout === "reading") {
-      const first = -depth * .43, second = -depth * .68;
-      displayTable(-.62, first, 3.31, 1.62, .86);
-      displayTable(.54, second, 2.82, 1.28, .86);
-      woodBookshelf(width / 2 - .50, -2.78);
-      brassReadingLamp(-1.91, first - .39, .86);
-      if (hero) horizontalExhibit(hero, -.59, first, .94, 2.02, 1.09, .12, hero.spreadUrl ?? hero.url);
-      if (room.items[1]) horizontalExhibit(room.items[1], .54, second, 1.11, .91, 1.14, .40);
-    } else if (layout === "photo") {
-      galleryBench(0, -depth + 4.15, 2.73);
-    } else if (layout === "maps") {
-      displayTable(0, -depth * .61, 3.08, 1.49, .90, "cabinet");
-      displayTable(.22, -depth * .35, 2.94, 1.51, .86);
-      if (hero) horizontalExhibit(hero, .22, -depth * .35, 1.055, 2.49, 1.24, .26);
-      // A low support makes the slanted map rack part of the table.
-      box(2.44,.20,.10,.22,.968,-depth * .35 - .493,walnut);
-    } else if (layout === "spotlight" && hero) {
-      const z = -depth + .44;
-      box(5.91,.28,.64,0,.146,z,walnut);
-      box(5.86,.041,.64,0,.297,z,look.trim);
-      markFixture(galleryFixtures,0,z,5.91,.64);
-    }
+    // Helpers keep fixtures, interactions, and texture loading in the shared engine.
+    room.furnish({
+      room, look, hero: room.items[0], depth, width, walnut,
+      floorMat, galleryBench, displayTable, box, woodBookshelf,
+      brassReadingLamp, horizontalExhibit,
+      markFixture: (...args) => markFixture(galleryFixtures, ...args),
+    });
   }
 
   function displayMount(x, y, z, rotation) {
@@ -741,7 +700,7 @@ function createGallery(THREE) {
   function buildWing(wing) {
     const { index, floor, side, z, layout } = wing;
     const room = rooms[index];
-    const look = galleryLooks[layout];
+    const look = room.look;
     roomGroup = new THREE.Group();
     roomGroup.name = room.name;
     roomGroup.position.set(side * hallX, floor * upperY, z);
@@ -783,7 +742,7 @@ function createGallery(THREE) {
     galleryLighting.forEach((light,i) => {
       light.intensity = wing ? (balanced ? 24 : 16) : 0;
       if (wing) {
-        light.color.set(galleryLooks[wing.layout].beam);
+        light.color.set(rooms[wing.index].look.beam);
         light.position.copy(wingPoint(wing,0,4.13,-wing.depth * (.34+i*.38)));
       }
     });

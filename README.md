@@ -25,8 +25,10 @@ Then visit http://127.0.0.1:8000. Serve the website over HTTP instead of opening
 
 ```text
 site/                    Website files; deploy this folder
-  index.html             Page and exhibition collection data
-  museum.js              Museum behavior and 3D scene
+  index.html             Page structure and startup screen
+  rooms/                 One editable module per room (exhibits, colors, furniture)
+  museum-config.js       Museum title and shared NPC dialogue
+  museum.js              Shared movement, rendering, lobby, and interactions
   museum.css             Styles
   artworks/              Exhibition images and PDFs
   audio/                 Music and dialogue
@@ -47,6 +49,17 @@ It is not required to run or edit this website.
 - `johan`: your working branch.
 
 Switch branches with `git switch main` or `git switch johan`.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the room-to-file list, examples, and
+the collaboration workflow. Everyone should start room work from the same version
+of this folder structure.
+
+## Check your edits
+
+With Node.js 22 or newer installed, run `npm run check`. No `npm install` is needed.
+This checks the shared entry point's syntax, room imports, exhibit asset paths,
+room settings, and furniture callbacks. Also open the museum and visit your room
+to check the appearance and interactions.
 
 ## Deployment
 
