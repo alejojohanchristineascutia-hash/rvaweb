@@ -1,7 +1,7 @@
-// Edit this file for the TropMet Post room. See CONTRIBUTING.md.
+// Edit this file for the Scenery room. See CONTRIBUTING.md.
 export default {
   id: "tropmet-post",
-  name: "TropMet Post",
+  name: "Scenery",
   placement: { floor: 1, side: -1, z: 7.25, layout: "spotlight" },
   look: { wall:0x9b906f, panel:0x5a5438, trim:0xd4b976, beam:0xffe3ac, spacing:3.14 },
   items: [
