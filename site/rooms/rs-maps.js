@@ -6,7 +6,7 @@ export default {
   look: { wall:0x899790, panel:0x465e59, trim:0xb4c1b3, beam:0xf1f7f4, spacing:3.13 },
   items: [
     {
-      "title": "BOHOL Tourism DEM",
+      "title": "BOHOL Tourism Digital Elevation Model",
       "folder": "RS Maps",
       "aspect": 1.7777777777777777,
       "url": "./artworks/06%20RS%20Maps/01%20BOHOL_Tourism_DEM.png",
@@ -25,19 +25,19 @@ export default {
       "url": "./artworks/06%20RS%20Maps/03%20Shifting%20Grounds%20Mapping%20the%20Fragility%20of%20the%20Land%20in%20Itogon%2C%20Benguet.png"
     },
     {
-      "title": "Remote Sensing-Based Analysis of Watershed Changes and Flood Vulnerability in Negros Occidental from 2021-2024",
+      "title": "Watershed Changes and Flood Vulnerability in Negros Occidental",
       "folder": "RS Maps",
       "aspect": 1.3333333333333333,
       "url": "./artworks/06%20RS%20Maps/04%20Remote%20Sensing-Based%20Analysis%20of%20Watershed%20Changes%20and%20Flood%20Vulnerability%20in%20Negros%20Occidental%20from%202021-2024.png"
     },
     {
-      "title": "Carmen s Cones and Contours",
+      "title": "Carmen's Cones and Contours",
       "folder": "RS Maps",
       "aspect": 0.70704,
       "url": "./artworks/06%20RS%20Maps/05%20Carmen_s%20Cones%20and%20Contours.png"
     },
     {
-      "title": "Highs of the Heartland  Mapping Elevation Across Masbate",
+      "title": "Highs of the Heartland: Mapping Elevation Across Masbate",
       "folder": "RS Maps",
       "aspect": 1.4141976536090675,
       "url": "./artworks/06%20RS%20Maps/06%20Highs%20of%20the%20Heartland_%20Mapping%20Elevation%20Across%20Masbate.png"
