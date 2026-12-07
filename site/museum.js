@@ -1598,28 +1598,73 @@ function createGallery(THREE) {
     lightMarker(parent, x + 1.8, .54, z + 2.2, 14, 34, 0xffa958);
   }
 
-  function buildPavilion(parent, x, z) {
-    paving(parent, "marble", 7.3, 6.8, x, .018, z, 1.9);
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        const px = x + sx * 2.76, pz = z + sz * 2.54;
-        box(.55, .35, .55, px, .18, pz, outdoorStone, parent);
-        dress(box(.25, 3.95, .25, px, 2.15, pz, carvedWood, parent), "timber", 1, 2);
-        parkBlocks.push({ x: px, z: pz, rx: .42, rz: .42 });
+  function buildWeatherOperations(parent, x, z) {
+    const building = new THREE.Group();
+    building.position.set(x, 0, z);
+    parent.add(building);
+    paving(parent, "plaza", 6.7, 6.6, x, .016, z + .4, 1.3);
+
+    const wall = 0xd0dcd7, frame = 0x31494e, trim = 0x47777b;
+    const halfWidth = 3.04, halfDepth = 2.70, height = 3.22;
+    const front = halfDepth;
+    for (const side of [-1, 1]) {
+      const edge = side * halfWidth;
+      box(.20, height, 5.58, edge, height / 2, 0, wall, building);
+      parkBlocks.push({ x: x + edge, z, rx: .21, rz: 2.83 });
+      const bay = side * 2.09;
+      box(1.90, .89, .20, bay, .445, front, wall, building);
+      box(1.90, .96, .20, bay, 2.74, front, wall, building);
+      for (const offset of [-.91, 0, .91]) {
+        box(.075, 1.44, .20, bay + offset, 1.56, front, frame, building);
       }
-      dress(box(.13, 1.02, 5.14, x + sx * 2.78, .89, z, shell, parent), "weave", 2, 3);
-      parkBlocks.push({ x: x + sx * 2.78, z, rx: .41, rz: 2.73 });
+      for (const y of [.89, 2.25]) {
+        box(1.90, .075, .20, bay, y, front, frame, building);
+      }
+      const glazing = addMesh(new THREE.PlaneGeometry(1.82, 1.34), 0x89bcc5, building);
+      glazing.position.set(bay, 1.57, front + .02);
+      glazing.material.setValues({ side: THREE.DoubleSide, transparent: true, opacity: .25, depthWrite: false });
+      parkBlocks.push({ x: x + bay, z: z + front, rx: 1.02, rz: .23 });
     }
-    const roof = addMesh(new THREE.ConeGeometry(5.4, 2.25, 4), 0xa36b46, parent, true);
-    roof.rotation.y = Math.PI / 4;
-    roof.position.set(x, 4.85, z);
-    dress(roof, "roof", 4, 3);
-    roof.castShadow = true;
-    box(.035, .45, .035, x, 3.9, z, carvedWood, parent);
-    const pendant = makeParol(warmObjects, x, 3.05, z, .74, 0xffaa56);
-    pendant.rotation.y = .33;
-    lightMarker(parent, x, 3.3, z, 16, 45);
+
+    box(6.28, height, .20, 0, height / 2, -halfDepth, wall, building);
+    parkBlocks.push({ x, z: z - halfDepth, rx: 3.19, rz: .22 });
+    box(2.27, .92, .20, 0, 2.76, front, wall, building);
+    for (const side of [-1, 1]) {
+      box(.088, 2.32, .28, side * 1.13, 1.16, front, frame, building);
+    }
+    box(2.3, .085, .29, 0, 2.30, front, frame, building);
+    box(6.43, .21, 5.86, 0, 3.30, 0, frame, building).castShadow = true;
+    box(6.43, .16, .13, 0, 3.44, front + .18, trim, building);
+    box(2.55, .12, .83, 0, 2.48, front + .32, trim, building);
+    const sign = label("WEATHER STATION", 2.65, .49, building, 70);
+    sign.position.set(0, 2.89, front + .117);
+
+    const radomeX = -1.67, radomeZ = -.47;
+    cylinder(.51, .67, .42, trim, building).position.set(radomeX, 3.62, radomeZ);
+    const radome = addMesh(new THREE.SphereGeometry(.64, 28, 14), 0xeeeee4, building, true);
+    radome.scale.y = .88;
+    radome.position.set(radomeX, 4.22, radomeZ);
+    cylinder(.64, .64, .042, 0x9aadb3, building).position.set(radomeX, 4.22, radomeZ);
+
+    const solarPanel = new THREE.Group();
+    solarPanel.position.set(1.25, 3.63, -.55);
+    solarPanel.rotation.x = -.36;
+    building.add(solarPanel);
+    box(1.71, .10, 1.08, 0, 0, 0, 0x9cabae, solarPanel);
+    for (const column of [-.54, 0, .54]) {
+      for (const row of [-.24, .24]) {
+        box(.50, .014, .44, column, .059, row, 0x274660, solarPanel);
+      }
+    }
+    for (const unit of [-1, 1]) {
+      const housing = box(.99, .039, .21, unit * 1.47, 3.08, .62, frame, building);
+      housing.castShadow = false;
+      box(.89, .018, .12, unit * 1.47, 3.05, .62, 0xd9e9dc, building, false);
+    }
+    lightMarker(parent, x, 2.78, z + .6, 8, 35, 0xe0ecff);
+    lightMarker(parent, x, 2.42, z + 3.0, 6, 18, 0xd9e9ef);
   }
+
 
   function plazaInlay(parent) {
     const inlay = new THREE.Group();
@@ -1771,7 +1816,7 @@ function createGallery(THREE) {
     for (const z of [37.65, 42.7]) placeBollard(garden, 8.35, z);
     lightMarker(garden, 12.3, 1.55, 40.15, 9, 25);
 
-    // Recess the shaded seats to the west, leaving the pavilion side open.
+    // Recess the shaded seats along the west side of the pool.
     for (const z of [-29.8, -37.8]) {
       paving(garden, "plaza", 3.4, 3.5, -14.25, -.017, z, 2);
       gardenBench(garden, -14.75, z, Math.PI / 2, true);
@@ -1780,7 +1825,7 @@ function createGallery(THREE) {
     }
 
     createPool(garden, 0, -32.1);
-    buildPavilion(garden, 16.5, -36.8);
+    buildWeatherOperations(garden, 16.5, -36.8);
     lightMarker(garden, 0, 3.8, hallZ + 4.9, 21, 58);
     lightMarker(garden, -7.4, 3.6, -23.2, 19, 37);
 
@@ -1795,8 +1840,6 @@ function createGallery(THREE) {
         fountainOn = !fountainOn;
         button.textContent = fountainOn ? "Pause fountain" : "Start fountain";
       });
-    marker(garden, 15.4, -32.18, 0, "Parol Pavilion",
-      "Star-shaped parol light the woven pavilion and drift over the grounds. The Weather Station is just outside the pavilion.");
     marker(garden, -9.1, 37.85, .3, "Garden Plantings",
       "The beds are inspired by sampaguita and gumamela plantings. Palms and broad tropical tree canopies frame the promenade.");
 
@@ -2214,7 +2257,7 @@ function createGallery(THREE) {
     habagat: { name: "southwest", x: .7, z: -.7, speed: 6, temperature: 28, humidity: 87 },
     easterly: { name: "east", x: -1, z: 0, speed: 5, temperature: 29, humidity: 76 }
   };
-  const weatherLaunch = { x: 16.5, z: -34.15 };
+  const weatherLaunch = { x: 14.65, z: -32.65 };
   let weatherBalloon, weatherWind, weatherLaunchTime, windCups;
   let radarConsole;
 
@@ -2284,10 +2327,9 @@ function createGallery(THREE) {
   }
 
   function buildWeatherStation(parent) {
-    const { x, z } = weatherLaunch;
-    const base = groundLevel(x, z);
+    const x = 18.08, z = -32.56;
     const instruments = new THREE.Group();
-    instruments.position.set(x + 1.6, base, z);
+    instruments.position.set(x, groundLevel(x, z), z);
     parent.add(instruments);
 
     // Cup anemometer, rain gauge, and a louvered temperature and humidity shelter.
@@ -2315,7 +2357,14 @@ function createGallery(THREE) {
     }
     box(.88, .07, .63, .24, 1.50, -.66, 0xb5ceca, instruments);
     shelter.castShadow = true;
-    parkBlocks.push({ x: x + 1.8, z, rx: .70, rz: .99 });
+    box(1.22, .045, 1.44, .29, .027, -.15, 0xa8b6af, instruments);
+    parkBlocks.push({ x: x + .26, z, rx: .76, rz: 1.03 });
+
+    const launchRing = addMesh(new THREE.RingGeometry(.49, .56, 24), 0xf0ddac, parent);
+    launchRing.rotation.x = -Math.PI / 2;
+    launchRing.position.set(weatherLaunch.x, groundLevel(weatherLaunch.x, weatherLaunch.z) + .058,
+      weatherLaunch.z);
+    launchRing.userData.keepElevation = true;
 
     weatherBalloon = new THREE.Group();
     parent.add(weatherBalloon);
@@ -2328,13 +2377,14 @@ function createGallery(THREE) {
 
     radarConsole = buildRadarConsole(parent);
 
-    marker(parent, 16.2, -33.6, 0, "Weather Station",
-      "Launch a weather balloon, or view the radar monitors at the back of the pavilion.",
-      () => {
-        byId("place-card").close();
-        byId("weather-station").showModal();
-      }, "Open Weather Station");
-    parent.children.at(-1).position.y += groundLevel(16.2, -33.6);
+    const entrance = new THREE.Mesh(new THREE.BoxGeometry(2.24, 2.27, .10),
+      new THREE.MeshBasicMaterial({ visible: false }));
+    entrance.position.set(16.5, groundLevel(16.5, -33.84) + 1.14, -33.84);
+    entrance.userData.keepElevation = true;
+    interactiveObject(parent, entrance, "Weather Station", () => {
+      releaseMovement();
+      byId("weather-station").showModal();
+    });
   }
 
   function openRadar() {
@@ -3225,7 +3275,7 @@ function createGallery(THREE) {
     detailLobby(lobby);
 
     marker(lobby, -7.6, -13.05, 0, "Rear Garden",
-      "The open arches behind the staircase lead to the reflecting pool, planted paths, and Parol Pavilion.");
+      "The open arches behind the staircase lead to the reflecting pool, planted paths, and the Weather Station.");
     visitors = lobbyVisitors;
     for (let i = 0; i < 3; i++) {
       const sign = i % 2 ? 1 : -1;
@@ -3333,7 +3383,7 @@ function createGallery(THREE) {
       "front-plaza": { x: 0, z: 44, surface: "plaza" },
       "rear-garden": { x: 0, z: -22.6, surface: "garden" },
       pool: { x: 0, z: -26.4, surface: "garden" },
-      pavilion: { x: 16.5, z: -32.4, surface: "garden" },
+      "weather-station": { x: 16.5, z: -30.65, surface: "garden" },
       "second-floor": { x: 0, z: 11.2, surface: "upper" },
       "lower-landing": { x: 0, z: stairBottom + .85, surface: "ground" },
       "upper-landing": { x: 0, z: stairTop - .85, surface: "upper", yaw: Math.PI },
