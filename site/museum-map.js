@@ -108,13 +108,13 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
     for (const radius of [.85, 1.45, 2.05]) circle(0, -32.1, radius, ink.water, "#acd1b3");
     rect(12.65, -40.3, 7.7, 7, "#88604e", ink.edge);
     label("Reflecting pool", 0, -38.8, 23);
-    label("Parol Pavilion", 18, -32.1, 21);
+    label("Weather Station", 18, -32.1, 23);
     label("Front Plaza", 0, 38.5, 28, "#29231a", 13);
     label("Rear Garden", 0, -23.1, 23, "#29231a", 13);
     destination("front-plaza", "Front Plaza", -15.55, 17.3, 31.1, 36.7);
     destination("rear-garden", "Rear Garden", -17, -26.175, 34, 6.15);
     destination("pool", "Reflecting pool", -7.5, -40.5, 15, 13.1);
-    destination("pavilion", "Parol Pavilion", 11, -41, 14, 11.5);
+    destination("pavilion", "Weather Station", 11, -41, 14, 11.5);
   } else {
     tiles(6, gardenStair.top, 10, -hallZ - gardenStair.top);
     stair(gardenStair.x, gardenStair.half, gardenStair.bottom, gardenStair.top);
