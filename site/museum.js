@@ -1653,57 +1653,116 @@ function createGallery(THREE) {
     const color = cat ? 0xb87c49 : 0x936247;
     const dark = cat ? 0x74482e : 0x583928;
     const body = addMesh(new THREE.SphereGeometry(1, 10, 8), color, animal, true);
-    body.position.y = .45;
-    body.scale.set(.20, .21, .43);
-    const head = addMesh(new THREE.SphereGeometry(.19, 10, 8), color, animal, true);
-    head.position.set(0, .61, .38);
+    body.position.y = cat ? .45 : .39;
+    body.scale.set(cat ? .19 : .23, cat ? .19 : .22, cat ? .32 : .46);
+    const head = addMesh(new THREE.SphereGeometry(cat ? .19 : .22, 10, 8), color, animal, true);
+    head.position.set(0, cat ? .65 : .55, cat ? .39 : .40);
     const nose = addMesh(new THREE.SphereGeometry(.06, 8, 6), dark, animal, true);
-    nose.position.set(0, .56, .55);
+    nose.position.set(0, cat ? .60 : .51, cat ? .56 : .59);
+    const eyes = [];
+    if (cat) {
+      head.add(nose);
+      nose.position.set(0, -.05, .17);
+    } else {
+      const white = 0xf0e4cc;
+      const chest = addMesh(new THREE.SphereGeometry(1, 10, 8), white, animal, true);
+      chest.position.set(0, .39, .24);
+      chest.scale.set(.145, .16, .08);
+      const muzzle = addMesh(new THREE.SphereGeometry(1, 10, 8), white, animal, true);
+      muzzle.position.set(0, .49, .55);
+      muzzle.scale.set(.105, .07, .08);
+      for (const side of [-1, 1]) {
+        const eye = addMesh(new THREE.SphereGeometry(.027, 8, 6), 0x251b16, animal, true);
+        eye.position.set(side * .10, .59, .575);
+      }
+    }
     const tail = new THREE.Group();
     tail.position.set(0, .51, -.35);
     animal.add(tail);
-    const tailTip = cylinder(.022, .04, .34, dark, tail);
-    tailTip.position.set(0, .075, -.14);
-    tailTip.rotation.x = -Math.PI * .34;
+    if (cat) {
+      // Cats carry a tall, curved tail; dogs keep the shorter trailing tail below.
+      cylinder(.035, .045, .40, color, tail).position.set(0, .20, -.015);
+      const tailTip = cylinder(.025, .035, .22, dark, tail);
+      tailTip.position.set(0, .45, -.10);
+      tailTip.rotation.x = -Math.PI * .30;
+      const eyeColor = 0xd5c45b;
+      for (const side of [-1, 1]) {
+        const eye = addMesh(new THREE.SphereGeometry(.035, 8, 6), eyeColor, head, true);
+        eye.position.set(side * .075, .02, .145);
+        const pupil = addMesh(new THREE.SphereGeometry(.014, 6, 4), 0x25251f, head, true);
+        pupil.position.set(side * .075, .02, .175);
+        eyes.push({ eye, pupil });
+        for (const offset of [-.035, 0, .035]) {
+          const whisker = cylinder(.006, .006, .19, 0xe8ddc9, head);
+          whisker.position.set(side * .16, -.065 + offset, .145);
+          whisker.rotation.z = side * Math.PI * .5;
+        }
+      }
+    } else {
+      const tailTip = cylinder(.022, .04, .34, dark, tail);
+      tailTip.position.set(0, .075, -.14);
+      tailTip.rotation.x = -Math.PI * .34;
+    }
     const legs = [];
     for (const side of [-1, 1]) {
-      const ear = addMesh(new THREE.ConeGeometry(.088, cat ? .21 : .14, 4), dark, animal, true);
-      ear.position.set(side * .122, .75, .38);
-      ear.rotation.z = -side * (cat ? .16 : .83);
+      const ear = addMesh(new THREE.ConeGeometry(cat ? .09 : .13, cat ? .24 : .27, 4), dark, animal, true);
+      ear.position.set(side * (cat ? .13 : .15), cat ? .82 : .74, cat ? .36 : .39);
+      ear.rotation.z = -side * (cat ? .08 : .12);
       for (const end of [-1, 1]) {
         const leg = new THREE.Group();
-        leg.position.set(side * .14, .37, end * .25);
-        cylinder(.042, .047, .34, dark, leg).position.y = -.17;
+        const legLength = cat ? .34 : .24;
+        leg.position.set(side * (cat ? .14 : .16), cat ? .37 : .28, end * (cat ? .25 : .29));
+        cylinder(cat ? .042 : .052, cat ? .047 : .058, legLength, dark, leg).position.y = -legLength * .5;
+        const paw = addMesh(new THREE.SphereGeometry(cat ? .045 : .055, 8, 6), dark, leg, true);
+        paw.position.set(0, -legLength, .025);
         animal.add(leg);
-        legs.push({ leg, diagonal: side * end });
+        legs.push({ leg, diagonal: side * end, side, end, basePosition: leg.position.clone() });
       }
     }
-    animal.scale.setScalar(cat ? .65 : 1);
+    animal.scale.setScalar(cat ? .78 : 1);
     const [x, z] = route[0];
     animal.position.set(x, groundLevel(x, z), z);
     parent.add(animal);
     const sound = new Audio(cat ? "./audio/cat-meow.wav" : "./audio/dog-bark.wav");
     sound.preload = "none";
-    roamingAnimals.push({ animal, route, legs, tail, sound, next: 1, direction: 1,
+    roamingAnimals.push({ animal, route, legs, tail, body, head, eyes, cat, sound, next: 1, direction: 1,
+      state: "roam", stateTimer: 12 + Math.random() * 24, restElapsed: 0,
+      baseBodyY: cat ? .45 : .39, baseBodyScaleY: cat ? .19 : .22,
+      baseHeadY: cat ? .65 : .55, baseHeadZ: cat ? .39 : .40,
       pause: cat ? .55 : .25, speed: cat ? .9 : 1.2, stride: 0, soundDelay: 3 + Math.random() * 5 });
   }
 
   function animateAnimals(dt) {
     for (const pet of roamingAnimals) {
+      pet.stateTimer -= dt;
+      if (pet.stateTimer <= 0) {
+        if (pet.state === "roam") {
+          pet.state = pet.cat ? (Math.random() < .5 ? "sleep" : "groom") : "sit";
+          pet.stateTimer = pet.state === "sleep" ? 90 + Math.random() * 60
+            : pet.state === "groom" ? 30 + Math.random() * 30 : 90 + Math.random() * 60;
+          pet.restElapsed = 0;
+        } else {
+          pet.state = "roam";
+          pet.stateTimer = 90 + Math.random() * 90;
+          pet.pause = .5;
+        }
+      }
+      const resting = pet.state !== "roam";
+      if (resting) pet.restElapsed += dt;
       const { animal, route, legs, tail } = pet;
       const [x, z] = route[pet.next];
       const dx = x - animal.position.x, dz = z - animal.position.z;
       const distance = Math.hypot(dx, dz);
       const step = pet.speed * dt;
-      const moving = pet.pause <= 0 && distance > step;
-      if (pet.pause > 0) {
+      const moving = !resting && pet.pause <= 0 && distance > step;
+      if (!resting && pet.pause > 0) {
         pet.pause -= dt;
-      } else if (!moving) {
+      } else if (!resting && !moving) {
         animal.position.set(x, groundLevel(x, z), z);
         pet.pause = .4 + Math.random() * 2;
         if (Math.random() < .25) pet.direction *= -1;
         pet.next = (pet.next + pet.direction + route.length) % route.length;
-      } else {
+      } else if (moving) {
         animal.position.x += dx * step / distance;
         animal.position.z += dz * step / distance;
         animal.position.y = groundLevel(animal.position.x, animal.position.z);
@@ -1711,12 +1770,55 @@ function createGallery(THREE) {
         animal.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 7);
         pet.stride += step * 13;
       }
-      for (const { leg, diagonal } of legs) {
-        leg.rotation.x = moving ? Math.sin(pet.stride) * diagonal * .46 : 0;
+      const sleeping = pet.state === "sleep";
+      const grooming = pet.state === "groom";
+      const breathing = sleeping ? 1 + Math.sin(pet.restElapsed * 2.4) * .025 : 1;
+      pet.body.scale.y += (pet.baseBodyScaleY * breathing - pet.body.scale.y) * Math.min(1, dt * 5);
+      pet.body.position.y += ((pet.baseBodyY - (sleeping ? .055 : pet.state === "sit" ? .035 : 0)) - pet.body.position.y) * Math.min(1, dt * 5);
+      pet.body.rotation.x += ((pet.state === "sit" ? -.22 : 0) - pet.body.rotation.x) * Math.min(1, dt * 5);
+      pet.body.rotation.z += ((sleeping ? .62 : 0) - pet.body.rotation.z) * Math.min(1, dt * 4);
+      const headY = pet.baseHeadY - (sleeping ? .15 : 0) + (grooming ? Math.sin(pet.restElapsed * 7) * .018 : 0);
+      const headZ = pet.baseHeadZ - (sleeping ? .13 : 0);
+      pet.head.position.y += (headY - pet.head.position.y) * Math.min(1, dt * 5);
+      pet.head.position.z += (headZ - pet.head.position.z) * Math.min(1, dt * 5);
+      pet.head.rotation.x += ((grooming ? .12 + Math.sin(pet.restElapsed * 7) * .08 : sleeping ? .16 : 0)
+        - pet.head.rotation.x) * Math.min(1, dt * 5);
+      for (const { eye, pupil } of pet.eyes) {
+        const eyeOpen = sleeping ? .035 : 1;
+        eye.scale.y += (eyeOpen - eye.scale.y) * Math.min(1, dt * 8);
+        pupil.scale.y += (eyeOpen - pupil.scale.y) * Math.min(1, dt * 8);
       }
-      tail.rotation.y = reduceMotion.matches ? 0 : Math.sin(worldTime * 4 + pet.speed) * .25;
-      if (!soundEnabled || modalOpen() || (surface !== "plaza" && surface !== "garden")) continue;
+      for (const { leg, diagonal, side, end, basePosition } of legs) {
+        const tucked = sleeping && pet.cat;
+        const tuckedScale = tucked ? .08 : 1;
+        const tuckPosition = tucked
+          ? { x: side * .07, y: .33, z: end * .07 }
+          : basePosition;
+        leg.scale.x += (tuckedScale - leg.scale.x) * Math.min(1, dt * 7);
+        leg.scale.y += (tuckedScale - leg.scale.y) * Math.min(1, dt * 7);
+        leg.scale.z += (tuckedScale - leg.scale.z) * Math.min(1, dt * 7);
+        leg.position.x += (tuckPosition.x - leg.position.x) * Math.min(1, dt * 7);
+        leg.position.y += (tuckPosition.y - leg.position.y) * Math.min(1, dt * 7);
+        leg.position.z += (tuckPosition.z - leg.position.z) * Math.min(1, dt * 7);
+        let legTarget = moving ? Math.sin(pet.stride) * diagonal * .46 : 0;
+        if (pet.state === "sit" && end < 0) legTarget = -.85;
+        if (sleeping && !pet.cat) legTarget = end > 0 ? -.55 : .65;
+        if (grooming && end > 0 && side > 0) legTarget = -2.05 + Math.sin(pet.restElapsed * 8) * .12;
+        leg.rotation.x += (legTarget - leg.rotation.x) * Math.min(1, dt * 7);
+      }
+      const tailWag = pet.state === "sit" ? Math.sin(worldTime * 11) * .8
+        : sleeping ? Math.sin(worldTime * 1.5) * .05 : Math.sin(worldTime * 4 + pet.speed) * .25;
+      tail.rotation.y += ((reduceMotion.matches ? 0 : tailWag) - tail.rotation.y) * Math.min(1, dt * 7);
+      const tailCurl = sleeping && pet.cat ? .65 + Math.sin(pet.restElapsed * 1.3) * .08 : 0;
+      tail.rotation.z += ((reduceMotion.matches ? 0 : tailCurl) - tail.rotation.z) * Math.min(1, dt * 4);
       const proximity = Math.max(0, 1 - camera.position.distanceTo(animal.position) / 12);
+      const animalAudioAllowed = soundEnabled && !modalOpen() && (surface === "plaza" || surface === "garden");
+      if (pet.cat && sleeping && animalAudioAllowed && proximity > 0) {
+        startPurring(pet, proximity);
+      } else if (pet.purrGain && purrAudioContext) {
+        pet.purrGain.gain.setTargetAtTime(0, purrAudioContext.currentTime, .12);
+      }
+      if (!animalAudioAllowed || pet.state !== "roam") continue;
       if (!proximity) continue;
       pet.soundDelay -= dt;
       if (pet.soundDelay <= 0 && performance.now() >= captionUntil) {
@@ -1818,8 +1920,15 @@ function createGallery(THREE) {
     buildGardenStair(garden);
     buildFestival(garden);
     settleGarden(garden,glowStart);
-    addRoamingAnimal(garden, false, [[-2.2, 40], [-2.2, 35], [-.6, 32], [-.7, 39]]);
-    addRoamingAnimal(garden, true, [[-9.6, -29.2], [-9.5, -34], [-10.2, -38], [-10.7, -33]]);
+    addRoamingAnimal(garden, false, [
+      [-4, 40], [-3.5, 35], [-5.5, 31], [-8.5, 29], [-10.5, 25.5],
+      [-7, 22.1], [-2.2, 21], [3.8, 22.5], [7, 25.5], [8, 31],
+      [6.7, 35.2], [3, 39], [-1, 41],
+    ]);
+    addRoamingAnimal(garden, true, [
+      [-10, -24.5], [-4, -22.5], [4, -22.5], [10, -24.5], [11, -28],
+      [11, -36], [9, -40], [3, -41], [-3, -40], [-9, -39], [-12, -35], [-12, -28],
+    ]);
     campusVisitors(garden);
     festivalWalkers(garden);
     marker(garden, 16.2, -33.6, 0, "Parol Workshop",
@@ -2659,11 +2768,42 @@ function createGallery(THREE) {
   music.preload="none";
   const musicVolume=.10;
   music.volume=musicVolume;
+  let purrAudioContext;
   let soundEnabled=false, entered=false, activeVoice, captionUntil=0, lastAmbient=0;
   let captionRevision=0;
   const captionBox=byId("voice-caption");
   const actorPoint=new THREE.Vector3();
   const listened=new Map();
+
+  function startPurring(pet, proximity) {
+    if (!purrAudioContext) return;
+    if (purrAudioContext.state === "suspended") purrAudioContext.resume().catch(() => {});
+    if (!pet.purrGain) {
+      const filter = purrAudioContext.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 135;
+      const rumble = purrAudioContext.createOscillator();
+      rumble.type = "triangle";
+      rumble.frequency.value = 34;
+      const undertone = purrAudioContext.createOscillator();
+      undertone.type = "sine";
+      undertone.frequency.value = 68;
+      const undertoneGain = purrAudioContext.createGain();
+      undertoneGain.gain.value = .32;
+      const gain = purrAudioContext.createGain();
+      gain.gain.value = 0;
+      rumble.connect(filter);
+      undertone.connect(undertoneGain);
+      undertoneGain.connect(filter);
+      filter.connect(gain);
+      gain.connect(purrAudioContext.destination);
+      rumble.start();
+      undertone.start();
+      pet.purrGain = gain;
+    }
+    const pulse = .72 + Math.sin(worldTime * 4.8) * .12;
+    pet.purrGain.gain.setTargetAtTime(.12 * proximity * pulse, purrAudioContext.currentTime, .14);
+  }
 
   function setSound(enabled) {
     soundEnabled=enabled;
@@ -2671,12 +2811,22 @@ function createGallery(THREE) {
     button.setAttribute("aria-pressed",String(enabled));
     button.title = enabled ? "Mute audio" : "Enable audio";
     if(enabled) {
+      const AudioContextType = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextType && !purrAudioContext) {
+        try { purrAudioContext = new AudioContextType(); } catch {}
+      }
+      if (purrAudioContext?.state === "suspended") purrAudioContext.resume().catch(() => {});
       music.play().catch(() => {});
     } else {
       music.pause();
       for (const { sound } of roamingAnimals) {
         sound.pause();
         sound.currentTime = 0;
+      }
+      if (purrAudioContext) {
+        for (const { purrGain } of roamingAnimals) {
+          purrGain?.gain.setTargetAtTime(0, purrAudioContext.currentTime, .08);
+        }
       }
       activeVoice?.pause();
       activeVoice=undefined;
