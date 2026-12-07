@@ -6,10 +6,10 @@ export default {
   look: { wall:0x58636a, panel:0x303a43, trim:0x9aadb4, beam:0xf4f7ff, spacing:3.02 },
   items: [
     {
-      "title": "A Storm’s Thermal Heart: Exploring the Vertical Structure of Temperature Anomalies",
+      "title": "A Storm's Thermal Heart: Exploring the Vertical Structure of Temperature Anomalies",
       "folder": "CMM Plots",
       "aspect": 1.4005544005544006,
-      "url": "./artworks/02%20CMM%20Plots/01%201%29%20A%20Storm's%20Thermal%20Heart_%20Exploring%20the%20Vertical%20Structure%20of%20Temperature%20Anomalies.png"
+      "url": "./artworks/02%20CMM%20Plots/01%201%29%20A%20Storm%E2%80%99s%20Thermal%20Heart_%20Exploring%20the%20Vertical%20Structure%20of%20Temperature%20Anomalies.png"
     },
     {
       "title": "A Cloud's Inner World: Exploring the Microphysics of Stratocumulus Drizzle",
@@ -18,16 +18,16 @@ export default {
       "url": "./artworks/02%20CMM%20Plots/02%202%29%20A%20Cloud_s%20Inner%20World_%20Exploring%20the%20Microphysics%20of%20Stratocumulus%20Drizzle.png"
     },
     {
-      "title": "The Storm’s Engine: Tracking Heat Energy and the Shrinking Eye",
+      "title": "The Storm's Engine: Tracking Heat Energy and the Shrinking Eye",
       "folder": "CMM Plots",
       "aspect": 1.3323996265172735,
-      "url": "./artworks/02%20CMM%20Plots/03%203%29%20The%20Storm's%20Engine_%20Tracking%20Heat%20Energy%20and%20the%20Shrinking%20Eye.png"
+      "url": "./artworks/02%20CMM%20Plots/03%203%29%20The%20Storm%E2%80%99s%20Engine_%20Tracking%20Heat%20Energy%20and%20the%20Shrinking%20Eye.png"
     },
     {
-      "title": "A Storm’s Breath: Exploring the Vertical Evolution of Wind",
+      "title": "A Storm's Breath: Exploring the Vertical Evolution of Wind",
       "folder": "CMM Plots",
       "aspect": 0.8785822021116139,
-      "url": "./artworks/02%20CMM%20Plots/04%204%29%20A%20Storm's%20Breath_%20Exploring%20the%20Vertical%20Evolution%20of%20Wind.jpeg"
+      "url": "./artworks/02%20CMM%20Plots/04%204%29%20A%20Storm%E2%80%99s%20Breath_%20Exploring%20the%20Vertical%20Evolution%20of%20Wind.png"
     },
     {
       "title": "Architectural Design of a Storm: Echoes of a Tempest",
