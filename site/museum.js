@@ -1,6 +1,7 @@
 import { title, dialogueLines } from "./museum-config.js";
 import { rooms } from "./rooms/index.js";
 import { drawMuseumMap } from "./museum-map.js";
+import { createWeatherRadar } from "./weather-radar.js";
 import { createNewsletterReader } from "./newsletter-reader.js";
 import { bindMovementPad, findWalkingRoute } from "./museum-navigation.js";
 
@@ -181,7 +182,7 @@ function showMapFloor(floor) {
   }
   const galleries = rooms.filter(room => room.placement.floor === floor).map(room => room.name);
   const landmarks = floor ? "Second Floor, grand staircase, and garden stairs." :
-    "Front Plaza, Grand Lobby, grand staircase, reflecting pool, and Parol Pavilion.";
+    "Front Plaza, Grand Lobby, grand staircase, reflecting pool, and the Weather Station.";
   byId("map-galleries").textContent = `${galleries.join(", ")}. ${landmarks}`;
   byId("map-location").textContent = `You are here: ${currentLocation} · ${visitor.floor ? "Second floor" : "Ground floor"}`;
   const buttons = engine.drawMap(byId("map-canvas"), floor, visitor).map(destination => {
@@ -1788,14 +1789,14 @@ function createGallery(THREE) {
     marker(garden, 5.42, 22.45, 0, "Capiz and Stone",
       "The entrance pairs a civic museum portico with capiz-style window panels, woven ventanillas and the deep eaves of bahay na bato architecture.");
     marker(garden, -9.10, -23.65, Math.PI, "Hardin ng Museo",
-      "Follow the garden path around the reflecting pool to the floating parol and workshop.");
+      "Follow the garden path around the reflecting pool to the Weather Station.");
     marker(garden, 1.45, -26.75, 0, "Reflecting Pool",
       "The fountain sends ripples across the central pool. You can pause and restart the fountain from this panel.", (button) => {
         fountainOn = !fountainOn;
         button.textContent = fountainOn ? "Pause fountain" : "Start fountain";
       });
     marker(garden, 15.4, -32.18, 0, "Parol Pavilion",
-      "Star-shaped parol light the woven pavilion and drift over the grounds. Visit the workshop to release a lantern of your own.");
+      "Star-shaped parol light the woven pavilion and drift over the grounds. The Weather Station is just outside the pavilion.");
     marker(garden, -9.1, 37.85, .3, "Garden Plantings",
       "The beds are inspired by sampaguita and gumamela plantings. Palms and broad tropical tree canopies frame the promenade.");
 
@@ -1822,14 +1823,7 @@ function createGallery(THREE) {
     addRoamingAnimal(garden, true, [[-9.6, -29.2], [-9.5, -34], [-10.2, -38], [-10.7, -33]]);
     campusVisitors(garden);
     festivalWalkers(garden);
-    marker(garden, 16.2, -33.6, 0, "Parol Workshop",
-      "Choose a pattern and color. Your lantern will float over the pavilion once you release it.",
-      () => {
-        byId("place-card").close();
-        openWorkshop();
-      }, "Design a lantern");
-    const workshopMarker = garden.children[garden.children.length - 1];
-    workshopMarker.position.y += groundLevel(16.2,-33.6);
+    buildWeatherStation(garden);
 
     addFloatingParols();
   }
@@ -2215,7 +2209,14 @@ function createGallery(THREE) {
   ];
   const docentCrowd = [];
   let docent, docentActive = false;
-  let userLantern, userLanternPhase = 0;
+  const weatherWinds = {
+    amihan: { name: "northeast", x: -.7, z: .7, speed: 4, temperature: 26, humidity: 72 },
+    habagat: { name: "southwest", x: .7, z: -.7, speed: 6, temperature: 28, humidity: 87 },
+    easterly: { name: "east", x: -1, z: 0, speed: 5, temperature: 29, humidity: 76 }
+  };
+  const weatherLaunch = { x: 16.5, z: -34.15 };
+  let weatherBalloon, weatherWind, weatherLaunchTime, windCups;
+  let radarConsole;
 
   function interactiveObject(parent, mesh, title, activate, landmark = true) {
     mesh.userData.interaction = { title, activate, landmark };
@@ -2282,25 +2283,118 @@ function createGallery(THREE) {
     });
   }
 
-  function openWorkshop() {
-    releaseMovement();
-    byId("parol-workshop").showModal();
+  function buildWeatherStation(parent) {
+    const { x, z } = weatherLaunch;
+    const base = groundLevel(x, z);
+    const instruments = new THREE.Group();
+    instruments.position.set(x + 1.6, base, z);
+    parent.add(instruments);
+
+    // Cup anemometer, rain gauge, and a louvered temperature and humidity shelter.
+    cylinder(.25, .33, .16, darkStone, instruments).position.y = .08;
+    cylinder(.045, .073, 2.35, 0xb6c6c5, instruments).position.y = 1.26;
+    windCups = new THREE.Group();
+    windCups.position.y = 2.48;
+    instruments.add(windCups);
+    for (let i = 0; i < 3; i++) {
+      const arm = new THREE.Group();
+      arm.rotation.y = i * 2 * Math.PI / 3;
+      windCups.add(arm);
+      box(.32, .025, .025, .16, 0, 0, 0xb6c6c5, arm);
+      const cup = addMesh(new THREE.SphereGeometry(.095, 12, 8, 0, Math.PI), 0x6daeaf, arm, true);
+      cup.position.x = .32;
+    }
+    cylinder(.14, .17, .45, 0xa5c7cd, instruments).position.set(.64, .40, .46);
+    cylinder(.115, .115, .027, darkStone, instruments).position.set(.64, .63, .46);
+    for (const side of [-1, 1]) {
+      box(.07, .94, .07, side * .29 + .24, .49, -.66, 0xd8e5df, instruments);
+    }
+    const shelter = box(.78, .55, .52, .24, 1.20, -.66, 0xdae8e1, instruments);
+    for (let i = 0; i < 4; i++) {
+      box(.72, .029, .025, .24, 1.02 + i * .093, -.39, darkStone, instruments);
+    }
+    box(.88, .07, .63, .24, 1.50, -.66, 0xb5ceca, instruments);
+    shelter.castShadow = true;
+    parkBlocks.push({ x: x + 1.8, z, rx: .70, rz: .99 });
+
+    weatherBalloon = new THREE.Group();
+    parent.add(weatherBalloon);
+    weatherBalloon.visible = false;
+    const envelope = addMesh(new THREE.SphereGeometry(.63, 18, 14), 0xf0e7d4, weatherBalloon, true);
+    envelope.scale.y = 1.26;
+    cylinder(.058, .037, .78, 0xc7a478, weatherBalloon).position.y = -1.14;
+    box(.31, .25, .23, 0, -1.62, 0, 0xde824c, weatherBalloon);
+    box(.32, .038, .24, 0, -1.62, .005, 0xf4d3a2, weatherBalloon);
+
+    radarConsole = buildRadarConsole(parent);
+
+    marker(parent, 16.2, -33.6, 0, "Weather Station",
+      "Launch a weather balloon, or view the radar monitors at the back of the pavilion.",
+      () => {
+        byId("place-card").close();
+        byId("weather-station").showModal();
+      }, "Open Weather Station");
+    parent.children.at(-1).position.y += groundLevel(16.2, -33.6);
   }
 
-  function launchWorkshopParol() {
-    const colors = {gold:0xffc278,ruby:0xff725f,teal:0x78ebcd};
-    const color = colors[byId("parol-color").value] ?? colors.gold;
-    const points = Number(byId("parol-pattern").value);
-    if (userLantern) {
-      warmObjects.remove(userLantern);
-      userLantern.traverse((node) => {
-        node.geometry?.dispose();
-        node.material?.dispose();
-      });
+  function openRadar() {
+    releaseMovement();
+    byId("weather-station").close();
+    byId("weather-radar").showModal();
+  }
+
+  function buildRadarConsole(parent) {
+    const group = new THREE.Group();
+    const x = 16.5, z = -38.15;
+    group.position.set(x, groundLevel(x, z), z);
+    parent.add(group);
+    box(2.85, .13, .78, 0, 1.02, 0, carvedWood, group);
+    for (const side of [-1, 1]) {
+      box(.095, .98, .55, side * 1.15, .49, 0, darkStone, group);
     }
-    userLantern = makeParol(warmObjects, 16.5, 3.3, -34.55, .58, color, points);
-    userLanternPhase = worldTime;
-    byId("workshop-feedback").textContent = "Your parol is floating above the pavilion.";
+    parkBlocks.push({ x, z, rx: 1.48, rz: .45 });
+
+    const plan = byId("radar-plan"), section = byId("radar-section");
+    const update = createWeatherRadar(plan, section);
+    const textures = [plan, section].map((canvas, i) => {
+      const center = i === 0 ? -.70 : .70;
+      box(1.31, .89, .13, center, 1.66, -.13, 0x283734, group);
+      box(.065, .18, .067, center, 1.15, -.11, darkStone, group);
+      const screen = addMesh(new THREE.PlaneGeometry(1.23, .81), 0xffffff, group);
+      screen.position.set(center, 1.67, -.061);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      screen.material.map = texture;
+      screen.material.toneMapped = false;
+      return texture;
+    });
+    const sign = label("WEATHER RADAR", 1.45, .20, group, 48);
+    sign.position.set(0, .91, .398);
+    const target = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.28, .41),
+      new THREE.MeshBasicMaterial({ visible: false }));
+    target.position.set(0, 1.52, .02);
+    interactiveObject(group, target, "View radar monitors", openRadar);
+    return { update, texture: textures[0], position: group.position };
+  }
+
+  function launchWeatherBalloon() {
+    weatherWind = weatherWinds[byId("weather-wind").value];
+    weatherLaunchTime = worldTime + .45;
+    weatherBalloon.visible = true;
+    animateWeatherBalloon(reduceMotion.matches ? 7 : 0);
+    byId("weather-report").textContent =
+      `Last launch (simulated). Surface temperature ${weatherWind.temperature} °C, relative humidity ${weatherWind.humidity}%, wind from the ${weatherWind.name} at ${weatherWind.speed} m/s.`;
+    byId("weather-station").close();
+  }
+
+  function animateWeatherBalloon(seconds) {
+    const ascent = Math.min(seconds, 10);
+    const { x, z } = weatherLaunch;
+    // Keep the demonstration within sight of the launch point.
+    const drift = ascent * weatherWind.speed * .09;
+    weatherBalloon.position.set(x + weatherWind.x * drift, groundLevel(x, z) + 2.2 + ascent * .72,
+      z + weatherWind.z * drift);
+    weatherBalloon.rotation.z = Math.sin(ascent * 1.9) * .075;
   }
 
   function seatedPair(parent) {
@@ -2372,11 +2466,14 @@ function createGallery(THREE) {
   }
 
   function animateCampus(dt) {
-    if(userLantern) {
-      const elapsed = worldTime - userLanternPhase;
-      userLantern.position.set(16.5 + 2.5 * Math.sin(elapsed*.13), 3.30 + Math.min(6.7,elapsed*.68),
-        -34.55 + Math.min(4.1,elapsed*.39));
-      userLantern.rotation.y = elapsed * .31;
+    const { update, texture, position } = radarConsole;
+    const nearby = camera.position.distanceToSquared(position) < 18 ** 2;
+    if ((nearby || byId("weather-radar").open) && update(worldTime, reduceMotion.matches)) {
+      texture.needsUpdate = true;
+    }
+    if (weatherWind && !reduceMotion.matches) {
+      windCups.rotation.y += dt * weatherWind.speed;
+      animateWeatherBalloon(Math.max(0, worldTime - weatherLaunchTime));
     }
     if (docentActive) animateVisitors(dt, docentCrowd);
   }
@@ -3483,7 +3580,8 @@ function createGallery(THREE) {
   plazaActors.push({target:docent.group,key:"docent",name:"Museum guide"});
   plazaActors.push({target:gardenVisitors[0].group,key:"guest",name:"Bisita"});
   for (const wing of wings) buildWing(wing);
-  byId("launch-parol").addEventListener("click", launchWorkshopParol);
+  byId("launch-weather-balloon").addEventListener("click", launchWeatherBalloon);
+  byId("open-weather-radar").addEventListener("click", openRadar);
   camera.position.set(0, groundLevel(0,47.25) + 1.67, 47.25);
   pitch = .065;
   setTimeOfDay("night");
