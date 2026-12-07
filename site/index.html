@@ -163,14 +163,30 @@
   <p id="place-body"></p>
   <button id="place-action" hidden></button>
 </dialog>
-<dialog id="parol-workshop" aria-labelledby="workshop-title">
-  <div class="dialog-bar"><h2 id="workshop-title">Make a Parol</h2><button data-close>Close</button></div>
+<dialog id="weather-station" aria-labelledby="weather-title">
+  <div class="dialog-bar"><h2 id="weather-title">Weather Station</h2><button data-close>Close</button></div>
+  <p>A weather balloon carries a radiosonde that measures temperature, humidity, and pressure as it rises. Choose a sample wind and watch where it carries the balloon.</p>
   <div class="mode-choices">
-    <label>Pattern <select id="parol-pattern"><option value="5">Five-point star</option><option value="8">Eight-point star</option></select></label>
-    <label>Color <select id="parol-color"><option value="gold">Amber</option><option value="ruby">Red</option><option value="teal">Teal</option></select></label>
+    <label for="weather-wind">Simulated wind</label>
+    <select id="weather-wind">
+      <option value="amihan">Amihan · from the northeast</option>
+      <option value="habagat">Habagat · from the southwest</option>
+      <option value="easterly">Easterly · from the east</option>
+    </select>
+    <button id="launch-weather-balloon" type="button">Launch weather balloon</button>
+    <button id="open-weather-radar" type="button" aria-haspopup="dialog">View radar monitors</button>
   </div>
-  <p id="workshop-feedback" role="status"></p>
-  <button id="launch-parol">Release parol</button>
+  <p id="weather-report" role="status"></p>
+</dialog>
+<dialog id="weather-radar" aria-labelledby="radar-title">
+  <div class="dialog-bar"><h2 id="radar-title">Weather Radar</h2><button data-close>Close</button></div>
+  <p>Simulated reflectivity in dBZ. The dashed A–B line marks the path of the vertical cross section.</p>
+  <div class="mode-choices">
+    <canvas id="radar-plan" width="440" height="290" style="max-width:100%;height:auto" role="img"
+      aria-label="Low-level radar reflectivity with range rings and three storm cells"></canvas>
+    <canvas id="radar-section" width="440" height="290" style="max-width:100%;height:auto" role="img"
+      aria-label="West-to-east cross section showing the tallest and strongest storm cell near the middle"></canvas>
+  </div>
 </dialog>
 <noscript>Enable JavaScript to explore the museum.</noscript>
 <script>
