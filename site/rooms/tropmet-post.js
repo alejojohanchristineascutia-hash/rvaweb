@@ -3,7 +3,7 @@ export default {
   id: "tropmet-post",
   name: "Scenery",
   placement: { floor: 1, side: -1, z: 7.25, layout: "spotlight" },
-  look: { wall:0x9b906f, panel:0x5a5438, trim:0xd4b976, beam:0xffe3ac, spacing:3.14 },
+  look: { wall:0x7f9a82, panel:0x3d5a45, trim:0xe4d8a8, beam:0xfff0c8, spacing:3.14 },
   items: [
     {
       "title": "Aguinillo (The White House)",
@@ -64,13 +64,85 @@ export default {
       "folder": "TropMet Post",
       "aspect": 1.3332,
       "url": "./artworks/07%20TropMet%20Post/Silva%20(Waiting%2C%20Watching%2C%20Wondering%20).jpg"
-    }, 
+    },
   ],
-  furnish({ depth, walnut, look, hero, box, markFixture }) {
+  furnish({ depth, walnut, look, hero, box, markFixture, galleryBench, floorMat }) {
     if (!hero) return;
-    const z = -depth + .44;
+    const d = -depth;
+    const z = d + .44;
+
+    // Reusable pieces
+    const planter = (x, pz) => {
+      box(.55, .5, .55, x, .25, pz, 0x6b4a2f);
+      box(.8, .7, .8, x, .85, pz, 0x3f6b3a);
+      markFixture(x, pz, .8, .8);
+    };
+    const tree = (x, tz) => {
+      box(.18, 1.1, .18, x, .55, tz, 0x6b4a2f);
+      box(.9, .7, .9, x, 1.45, tz, 0x3f6b3a);
+      box(.65, .6, .65, x, 2.0, tz, 0x4f8a47);
+      box(.4, .4, .4, x, 2.4, tz, 0x5fa056);
+      markFixture(x, tz, .5, .5);
+    };
+    const floorLamp = (x, lz) => {
+      box(.06, 1.5, .06, x, .75, lz, 0x3a2e1f);
+      box(.32, .28, .32, x, 1.6, lz, 0xfff0c8);
+      markFixture(x, lz, .35, .35);
+    };
+
+    // Back ledge (keep)
     box(5.91,.28,.64,0,.146,z,walnut);
     box(5.86,.041,.64,0,.297,z,look.trim);
     markFixture(0,z,5.91,.64);
+
+    // Fairy lights along the ledge
+    for (let x = -2.7; x <= 2.71; x += .45) {
+      box(.12,.12,.12,x,.38,z+.1,0xfff0c8);
+    }
+
+    // Runner rug: a clear green path from the door to the Aguinillo frame
+    const endZ = -3.2; // keep the doorway clear
+    const startZ = d + 1.6;
+    const len = endZ - startZ;
+    if (len > 1) {
+      floorMat(1.8, len, 0, startZ + len / 2, 0x3f6b3a);
+    }
+
+    // Two benches off to the sides, facing the middle lane
+    const sz = d + 3.4;
+    galleryBench(-2.1, sz, 1.6);
+    galleryBench(2.1, sz, 1.6);
+
+    // Flower beds at the back, kept out of the middle
+    const blooms = [0xe86a8a, 0xf5c542, 0xf08a4b, 0xffffff, 0xb07ad8];
+    for (const bx of [-1.9, 1.9]) {
+      const bz = d + 1.15;
+      box(1.2, .22, .5, bx, .11, bz, 0x4a3524);
+      markFixture(bx, bz, 1.2, .5);
+      box(1.1, .04, .4, bx, .24, bz, 0x3f6b3a);
+      for (let i = 0; i < 5; i++) {
+        const h = .16 + .08 * (i % 3);
+        box(.14, h, .14, bx - .45 + i * .225, .26 + h / 2, bz, blooms[(i + (bx > 0 ? 2 : 0)) % blooms.length]);
+      }
+    }
+
+    // Small pond on the right side, off the lane
+    if (depth > 6.5) {
+      const pz = d + 5.4;
+      box(1.4, .05, 1.0, 2.1, .025, pz, 0x8a8a78);
+      box(1.2, .06, .8, 2.1, .03, pz, 0x4f9fbf);
+    }
+
+    // A few pieces along both walls, spaced out
+    let n = 0;
+    for (let zz = d + 7.2; zz < endZ - 1; zz += 4) {
+      const kind = n % 3;
+      for (const side of [-1, 1]) {
+        if (kind === 0) planter(side * 1.9, zz);
+        if (kind === 1) floorLamp(side * 1.7, zz);
+        if (kind === 2) tree(side * 1.95, zz);
+      }
+      n++;
+    }
   },
 };
