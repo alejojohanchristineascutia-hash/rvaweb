@@ -2,6 +2,7 @@
 export default {
   id: "poster",
   name: "Poster",
+  entranceDescription: "Student posters exploring pop culture\nand performance through graphic design.",
   placement: { floor: 0, side: 1, z: 7.25, layout: "poster" },
   look: { wall:0x2b202c, panel:0x3a2630, trim:0xa24c5a, beam:0xffd5a0, spacing:3.18 },
   items: [
