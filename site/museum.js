@@ -16,6 +16,7 @@ const artImage = byId("art-image");
 const prompt = byId("prompt");
 const touch = matchMedia("(pointer: coarse)").matches;
 const viewed = new Set();
+const exhibitCount = new Set(rooms.flatMap(room => room.items.map(item => item.url))).size;
 const keys = new Set();
 let currentRoom = -1;
 let currentLocation = "Front Plaza";
@@ -73,7 +74,7 @@ roomSelect.addEventListener("change", renderDirectory);
 
 function updateProgress() {
   byId("progress").textContent = currentLocation + " · " + viewed.size + " / " +
-    rooms.reduce((sum, room) => sum + room.items.length, 0) + " viewed";
+    exhibitCount + " viewed";
   byId("walk-location").textContent = currentLocation;
 }
 
@@ -87,7 +88,7 @@ function renderDirectory() {
   const list = byId("exhibits");
   list.replaceChildren();
   const { id, items } = rooms[Number(roomSelect.value)];
-  if (id === "newsletter") {
+  if (id === "newsletter" || id === "reading-room") {
     const library = document.createElement("button");
     library.className = "newsletter-library-link";
     library.textContent = "Choose a newsletter book";
@@ -758,22 +759,99 @@ function createGallery(THREE) {
     glow(roomGroup, 0xffd375, x, y + .340, z, .65, .26);
   }
 
-  function woodBookshelf(x, z) {
+  function woodBookshelf(x, z, rotation = -Math.PI / 2, tall = false, issues = []) {
     const shelf = new THREE.Group();
     shelf.position.set(x, 0, z);
-    shelf.rotation.y = -Math.PI / 2;
+    shelf.rotation.y = rotation;
     roomGroup.add(shelf);
-    dress(box(2.78, .06, .62, 0, 1.08, 0, carvedWood, shelf), "timber", 3, 1);
-    dress(box(2.74, .88, .065, 0, .56, -.275, carvedWood, shelf), "timber", 3, 1);
-    for (const y of [.13, .55]) box(2.73,.056,.56,0,y,0,carvedWood,shelf);
-    for (const x of [-1.34, 1.34]) box(.086,1.03,.59,x,.56,0,walnut,shelf);
-    for (let i=0;i<12;i++) {
-      const h=.22+(i%4)*.025;
-      const book=box(.068+(i%3)*.014,h,.29,-1.17+i*.15,.16+h/2,.11,
-        [0x86564d,0x7a8061,0x55475e,0xb1906d,0xbca381][i%5],shelf);
-      book.rotation.z=i%4===0 ? -.065 : 0;
+    const top = tall ? 2.55 : 1.08;
+    dress(box(2.78, .06, .62, 0, top, 0, carvedWood, shelf), "timber", 3, 1);
+    dress(box(2.74, top - .2, .065, 0, (top + .04) / 2, -.275, carvedWood, shelf),
+      "timber", 3, tall ? 3 : 1);
+    const levels = tall ? [.13, .55, 1.08, 1.57, 2.06] : [.13, .55];
+    for (const y of levels) box(2.73, .056, .56, 0, y, 0, carvedWood, shelf);
+    for (const x of [-1.34, 1.34]) box(.086, top - .05, .59, x, (top + .04) / 2, 0, walnut, shelf);
+    for (const y of tall ? [.13, .55, 1.57, 2.06] : [.13]) {
+      for (let i = 0; i < 12; i++) {
+        const h = .22 + (i % 4) * .025;
+        const book = box(.068 + (i % 3) * .014, h, .29, -1.17 + i * .15, y + .03 + h / 2, .11,
+          [0x86564d, 0x7a8061, 0x55475e, 0xb1906d, 0xbca381][(i + Math.round(y * 10)) % 5], shelf);
+        book.rotation.z = i % 4 === 0 ? -.065 : 0;
+      }
+    }
+    for (const [index, issue] of issues.entries()) {
+      const bookX = (index - (issues.length - 1) / 2) * .36;
+      const bookHeight = .32;
+      const bookWidth = bookHeight * (issue.aspect > 1 ? issue.aspect / 2 : issue.aspect);
+      box(bookWidth, bookHeight, .06, bookX, 1.27, .18, walnut, shelf);
+      const cover = addMesh(new THREE.PlaneGeometry(bookWidth, bookHeight), 0xe0ccaa, shelf);
+      cover.position.set(bookX, 1.27, .213);
+      if (issue.aspect > 1) {
+        const uv = cover.geometry.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, .5 + uv.getX(i) / 2);
+      }
+      queueExhibitTexture(cover, new URL(`./artworks/03%20Newsletter/issues/${issue.id}/01.webp`, import.meta.url).href);
+      cover.userData.interaction = { title: `Read ${issue.title}`, activate: () => openNewsletter(issue.id) };
+      targets.push(cover);
     }
     markFixture(galleryFixtures, x, z, .65, 2.78);
+  }
+
+  function chessDisplay(x, z, y) {
+    const board = new THREE.Group();
+    board.position.set(x, y, z);
+    roomGroup.add(board);
+    const square = .102;
+    const cream = 0xe6cf9f, dark = 0x3e3029;
+    box(.91, .048, .91, 0, .024, 0, walnut, board);
+    for (let row = 0; row < 8; row++) {
+      for (let file = 0; file < 8; file++) {
+        const px = (file - 3.5) * square, pz = (row - 3.5) * square;
+        box(square, .009, square, px, .052, pz, (file + row) % 2 ? dark : cream, board);
+        if (row > 1 && row < 6) continue;
+        const pawn = row === 1 || row === 6;
+        const color = row < 2 ? dark : cream;
+        const height = pawn ? .072 : [.086, .095, .102, .126, .118, .102, .095, .086][file];
+        cylinder(.027, .033, .017, color, board).position.set(px, .065, pz);
+        cylinder(.013, .023, height - .026, color, board).position.set(px, .06 + height / 2, pz);
+        if (!pawn && (file === 0 || file === 7)) {
+          box(.037, .024, .037, px, .057 + height, pz, color, board);
+        } else {
+          const crown = addMesh(new THREE.SphereGeometry(pawn ? .016 : .020, 8, 6), color, board, true);
+          crown.position.set(px, .057 + height, pz);
+        }
+      }
+    }
+  }
+
+  function sungkaDisplay(x, z) {
+    const display = new THREE.Group();
+    display.position.set(x, 1.12, z);
+    display.rotation.y = Math.PI / 2;
+    roomGroup.add(display);
+    dress(box(1.85, .075, .50, 0, .0375, 0, carvedWood, display), "timber", 2, 1);
+    for (const side of [-1, 1]) {
+      cylinder(.16, .16, .009, 0x422719, display).position.set(side * .74, .079, 0);
+      for (let i = 0; i < 7; i++) {
+        const cupX = (i - 3) * .166;
+        cylinder(.067, .067, .009, 0x422719, display).position.set(cupX, .079, side * .125);
+        for (const seed of [-1, 1]) {
+          const shellPiece = addMesh(new THREE.SphereGeometry(.025, 6, 4), shell, display, true);
+          shellPiece.position.set(cupX + seed * .025, .096, side * .125);
+          shellPiece.scale.y = .53;
+        }
+      }
+    }
+    const sign = label("Sungka", .62, .18, display, 36);
+    sign.position.set(0, .18, -.19);
+    const target = new THREE.Mesh(new THREE.BoxGeometry(1.85, .30, .50),
+      new THREE.MeshBasicMaterial({ visible: false }));
+    target.userData.interaction = { title: "About sungka", activate: () => takePlace(
+      "Sungka",
+      "Sungka is a Filipino game played by two people. Players take turns moving shells around the small cups and collecting them in the larger cups at either end."
+    ) };
+    display.add(target);
+    targets.push(target);
   }
 
   function posterBoard(item, x, z, scale = 1) {
@@ -823,7 +901,7 @@ function createGallery(THREE) {
     room.furnish({
       room, look, hero: room.items[0], depth, width, walnut,
       floorMat, galleryBench, displayTable, box, woodBookshelf,
-      brassReadingLamp, horizontalExhibit, posterBoard, placeReadingBooks, cylinder, sphere, torus, label,
+      brassReadingLamp, horizontalExhibit, posterBoard, placeReadingBooks, cylinder, sphere, torus, label, sungkaDisplay, chessDisplay,
       markFixture: (...args) => markFixture(galleryFixtures, ...args),
     });
   }
@@ -919,8 +997,8 @@ function createGallery(THREE) {
       const spreadFreedWall = Boolean(room.freestandingCount) && wallItems.length > 1;
       const lane = spreadFreedWall
         ? i / (wallItems.length - 1) * (depth - 7.4)
-        : groupedPlots ? i % pairSpan : Math.floor(i / 2);
-      const side = (groupedPlots ? i >= pairSpan : i % 2) ? 1 : -1;
+        : item.wall === "right" ? i : groupedPlots ? i % pairSpan : Math.floor(i / 2);
+      const side = (item.wall === "right" || (groupedPlots ? i >= pairSpan : i % 2)) ? 1 : -1;
       const z = spreadFreedWall ? -3.7 - lane : -3.78 - lane * look.spacing;
       wallExhibit(item, side, z, wing.layout, i, look, spreadFreedWall);
     });
