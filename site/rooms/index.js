@@ -4,6 +4,7 @@ import newsletter from "./newsletter.js";
 import photography from "./photography.js";
 import poster from "./poster.js";
 import rs_maps from "./rs-maps.js";
+import readingRoom from "./reading-room.js";
 import tropmet_post from "./tropmet-post.js";
 
 // Keep this order stable: navigation uses these room indexes.
@@ -15,4 +16,5 @@ export const rooms = [
   poster,
   rs_maps,
   tropmet_post,
+  readingRoom,
 ];
