@@ -45,11 +45,21 @@ test("all 24 covers are upright, elevated, unobstructed by chairs, and open the 
 });
 
 for (const id of featuredNewsletters) {
-  test(`${id}: both sculptural pages load the correct files and open their own flipbook`, () => {
+  test(`${id}: sculptural pages turn in place and the book still opens its reader`, async () => {
     const issue = newsletterIssues.find(book => book.id === id);
-    const parent = new THREE.Group(), pages = [], targets = [], opened = [];
+    const parent = new THREE.Group(), pages = [], targets = [], opened = [], loads = [];
+    let animate;
     const display = createNewsletterDisplay({ THREE, parent, issue, x: -3.32, z: -4.2, index: 0,
       queueTexture: (mesh, url) => pages.push({ mesh, url }),
+      loadTexture: async url => {
+        assert.ok(existsSync(new URL(url)), url);
+        loads.push(url);
+        const texture = new THREE.Texture();
+        texture.name = url;
+        return texture;
+      },
+      registerAnimation: update => { animate = update; },
+      reduceMotion: () => false,
       registerTarget: target => targets.push(target), onOpen: id => opened.push(id),
     });
     assert.equal(display.userData.newsletterId, id);
@@ -65,8 +75,24 @@ for (const id of featuredNewsletters) {
     }
     assert.ok(pages[0].url.endsWith("/01.webp"));
     assert.ok(pages[1].url.endsWith(issue.aspect > 1 ? "/01.webp" : "/02.webp"));
-    for (const target of targets) target.userData.interaction.activate();
-    assert.ok(opened.length >= 2 && opened.every(value => value === id));
+    const [left, right] = pages.map(({ mesh }) => mesh.userData.interaction);
+    await left.activate();
+    assert.equal(loads.length, 0, "the first spread has no previous pages");
+    await right.activate();
+    const [leftPage, rightPage] = pages.map(({ mesh }) => mesh);
+    animate(1);
+    animate(1.6);
+    assert.ok(leftPage.material.map.name.endsWith(issue.aspect > 1 ? "/02.webp" : "/03.webp"));
+    assert.ok(rightPage.material.map.name.endsWith(issue.aspect > 1 ? "/02.webp" : "/04.webp"));
+    assert.deepEqual(opened, [], "clicking a page keeps the visitor in the gallery");
+    await left.activate();
+    animate(2);
+    animate(2.6);
+    assert.ok(leftPage.material.map.name.endsWith("/01.webp"));
+    assert.ok(rightPage.material.map.name.endsWith(issue.aspect > 1 ? "/01.webp" : "/02.webp"));
+    right.keyboardActivate();
+    targets.find(target => !pages.some(({ mesh }) => mesh === target)).userData.interaction.activate();
+    assert.deepEqual(opened, [id, id]);
     display.traverse(object => assert.ok([...object.position, ...object.scale].every(Number.isFinite)));
   });
 }
