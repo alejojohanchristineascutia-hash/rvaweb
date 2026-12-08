@@ -902,7 +902,9 @@ function createGallery(THREE) {
             visitor.direction = visitor.followTarget
               ? visitor.followTarget.direction ?? direction
               : Math.random() < .25 ? -direction : direction;
-            visitor.pause *= .40 + Math.random() * .75;
+            visitor.pause = point.view
+              ? Math.max(5, visitor.pause)
+              : visitor.pause * (.40 + Math.random() * .75);
             visitor.pace = visitor.followTarget
               ? visitor.followTarget.pace ?? 1
               : .85 + Math.random() * .35;
@@ -2180,6 +2182,15 @@ function createGallery(THREE) {
         const eye = addMesh(new THREE.SphereGeometry(.027, 8, 6), options.eyeColor ?? 0xd5c45b, animal, true);
         eye.position.set(side * .075, .635, .522);
         eyes.push(eye);
+        for (let i = -1; i <= 1; i++) {
+          const y = .565 + i * .022;
+          const whisker = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * .045, y, .55),
+            new THREE.Vector3(side * .15, y + i * .018, .57),
+            new THREE.Vector3(side * .255, y + i * .045, .575),
+          ]);
+          addMesh(new THREE.TubeGeometry(whisker, 6, .006, 4, false), 0xd3cfc5, animal, true);
+        }
       }
     }
     const tail = new THREE.Group();
@@ -2387,7 +2398,7 @@ function createGallery(THREE) {
     buildFestival(garden);
     settleGarden(garden,glowStart);
     addRoamingAnimal(garden, false, [[-3.8,43.5],[-7.2,42.1],[-9.2,38.3],[-8.0,33.4],[-5.1,30.4],[-1.8,29.2],[2.8,30.1],[6.6,32.2],[8.7,36.0],[9.0,40.8],[6.8,44.1],[3.3,45.0],[-.2,43.8],[-2.5,40.8],[-5.2,37.0],[-3.6,33.2],[.5,34.0],[4.3,37.3],[3.2,41.0]]);
-    addRoamingAnimal(garden, true, [[-9.6, -29.2], [-9.5, -34], [-10.2, -38], [-10.7, -33]]);
+    addRoamingAnimal(garden, true, [[-9.6, -29.2], [-9.5, -34], [-10.2, -38], [-10.7, -33]], { eyeColor: 0x4da3ff });
     campusVisitors(garden);
     festivalWalkers(garden);
     buildWeatherStation(garden);
@@ -3194,10 +3205,18 @@ function createGallery(THREE) {
 
   function sorbetero(parent) {
     roomGroup=parent; visitors=festivalCrowd;
-    const stand = { x:8.42, z:37.1 };
-    const vendor = addVisitor(1, [stand, stand], 3);
-    festivalCrowd.pop();
-    vendor.group.position.y = groundLevel(stand.x, stand.z) - .025;
+    const route = [
+      { x:0, z:43, pause:.5 }, { x:4.8, z:42, pause:.3 },
+      { x:5.8, z:37, pause:.3 }, { x:5.4, z:30, pause:.3 },
+      { x:2.4, z:25.5, pause:.3 }, { x:-2.6, z:25.5, pause:.3 },
+      { x:-5.6, z:30, pause:.3 }, { x:-5.6, z:37, pause:.3 },
+      { x:-3.8, z:42, pause:.3 },
+    ];
+    const vendor = addVisitor(1, route, 3);
+    vendor.elevation = groundLevel;
+    vendor.group.position.set(route[0].x, groundLevel(route[0].x, route[0].z) - .025, route[0].z);
+    vendor.next = 1;
+    vendor.group.rotation.y = Math.atan2(route[1].x - route[0].x, route[1].z - route[0].z);
     for (const arm of vendor.arms) arm.rotation.x = -.61;
     const cap=cylinder(.184,.184,.044,0xe3cda0,vendor.group);
     cap.position.set(0,1.635,0);
@@ -3363,6 +3382,7 @@ function createGallery(THREE) {
 
   function startSound() {
     entered=true;
+    setSound(true);
     lastAmbient=performance.now()+2500;
   }
 
@@ -3780,7 +3800,8 @@ function createGallery(THREE) {
       }
     }
     for (const x of [-13.45, 13.45]) for (const z of [-12.5, 12.5]) {
-      tallPlanter(lobby, x, z, 0, lobbyFixtures);
+      const groundZ = x === -13.45 && z === -12.5 ? z + 1.8 : z;
+      tallPlanter(lobby, x, groundZ, 0, lobbyFixtures);
       tallPlanter(lobby, x, z);
     }
 
@@ -4203,6 +4224,69 @@ function createGallery(THREE) {
   plazaActors.push({target:gardenVisitors[0].group,key:"guest",name:"Bisita"});
   for (const wing of wings) buildWing(wing);
   const firstFloorRoamers = [], secondFloorRoamers = [];
+  const safeRoomWalk = (wing) => {
+    const spacing = .4;
+    const maxX = Math.floor((width / 2 - .78) / spacing);
+    const maxZ = Math.floor((wing.depth - 1.7) / spacing);
+    const targetZ = Math.min(maxZ, Math.max(1, Math.round((wing.depth - 2.9) / spacing)));
+    const blocked = (xIndex, zIndex) => {
+      const x = xIndex * spacing, z = .3 - zIndex * spacing;
+      return wing.fixtures.some((fixture) =>
+        Math.abs(x - fixture.x) < fixture.halfW + .28 &&
+        Math.abs(z - fixture.z) < fixture.halfD + .28);
+    };
+    const start = { x: 0, z: 0 };
+    if (blocked(start.x, start.z)) return [];
+    let goal;
+    for (let z = targetZ; z >= 1 && !goal; z--) {
+      for (let x = 0; x <= maxX; x++) {
+        for (const candidateX of x ? [x, -x] : [0]) {
+          if (!blocked(candidateX, z)) { goal = { x: candidateX, z }; break; }
+        }
+        if (goal) break;
+      }
+    }
+    if (!goal) return [];
+
+    const key = (x, z) => `${x},${z}`;
+    const startKey = key(start.x, start.z), goalKey = key(goal.x, goal.z);
+    const queue = [[start.x, start.z]], previous = new Map([[startKey, null]]);
+    const directions = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+    for (let cursor = 0; cursor < queue.length && !previous.has(goalKey); cursor++) {
+      const [x, z] = queue[cursor];
+      for (const [dx, dz] of directions) {
+        const nx = x + dx, nz = z + dz, nextKey = key(nx, nz);
+        if (Math.abs(nx) > maxX || nz < 0 || nz > maxZ || blocked(nx, nz) || previous.has(nextKey)) continue;
+        previous.set(nextKey, key(x, z));
+        queue.push([nx, nz]);
+      }
+    }
+    if (!previous.has(goalKey)) return [];
+
+    const cells = [];
+    for (let cursor = goalKey; cursor; cursor = previous.get(cursor)) {
+      const [x, z] = cursor.split(",").map(Number);
+      cells.push({ x: x * spacing, z: .3 - z * spacing });
+    }
+    cells.reverse();
+    const corners = [cells[0]];
+    for (let i = 1; i < cells.length - 1; i++) {
+      const before = cells[i - 1], here = cells[i], after = cells[i + 1];
+      if (Math.sign(here.x - before.x) !== Math.sign(after.x - here.x) ||
+          Math.sign(here.z - before.z) !== Math.sign(after.z - here.z)) corners.push(here);
+    }
+    if (cells.length > 1) corners.push(cells[cells.length - 1]);
+    const viewCellIndex = Math.floor((cells.length - 1) * .58);
+    if (viewCellIndex > 0 && viewCellIndex < cells.length - 1 &&
+        !corners.some((point) => point.x === cells[viewCellIndex].x && point.z === cells[viewCellIndex].z)) {
+      const insertionIndex = corners.findIndex((point) =>
+        cells.findIndex((cell) => cell.x === point.x && cell.z === point.z) > viewCellIndex);
+      corners.splice(insertionIndex < 0 ? corners.length - 1 : insertionIndex, 0, cells[viewCellIndex]);
+    }
+    const viewCell = cells[viewCellIndex];
+    return corners.map((point) => ({ ...point,
+      view: point.x === viewCell.x && point.z === viewCell.z }));
+  };
   const floorRoute = (floor, ids) => {
     const route = [];
     const ordered = ids.map((id) => wings.find((wing) => rooms[wing.index].id === id)).filter(Boolean);
@@ -4211,16 +4295,28 @@ function createGallery(THREE) {
       const wing = ordered[i], nextWing = ordered[(i + 1) % ordered.length];
       const entry = door(wing);
       route.push({ x: entry.x, z: entry.z, pause: 0 });
-      for (const localZ of [-3, -6, -9, -12]) {
-        if (localZ <= -wing.depth + .8) continue;
-        const point = wingPoint(wing, 0, 0, localZ);
-        route.push({ x: point.x, z: point.z, pause: 0 });
+      const safePath = safeRoomWalk(wing);
+      for (const point of safePath.slice(1)) {
+        const world = wingPoint(wing, point.x, 0, point.z);
+        const viewing = point.view;
+        const towardPositiveLocalX = point.x >= 0;
+        const towardPositiveWorldZ = towardPositiveLocalX ? wing.side > 0 : wing.side < 0;
+        route.push({ x: world.x, z: world.z, pause: viewing ? 5 : 0,
+          view: viewing, face: towardPositiveWorldZ ? 0 : Math.PI });
+      }
+      for (const point of safePath.slice(0, -1).reverse()) {
+        const world = wingPoint(wing, point.x, 0, point.z);
+        route.push({ x: world.x, z: world.z, pause: 0 });
       }
       route.push({ x: entry.x, z: entry.z, pause: 0 });
       route.push({ x: wing.side * 14.4, z: wing.z, pause: 0 });
       if (floor === 1 && wing.side !== nextWing.side) {
         route.push({ x: wing.side * 14.4, z: 14.2, pause: 0 });
         route.push({ x: nextWing.side * 14.4, z: 14.2, pause: 0 });
+      } else if (floor === 0 && wing.side !== nextWing.side) {
+        // Go around the front landing instead of crossing beneath the stairs.
+        route.push({ x: wing.side * 14.4, z: stairBottom + 1.1, pause: 0 });
+        route.push({ x: nextWing.side * 14.4, z: stairBottom + 1.1, pause: 0 });
       }
       route.push({ x: nextWing.side * 14.4, z: nextWing.z, pause: 0 });
     }
