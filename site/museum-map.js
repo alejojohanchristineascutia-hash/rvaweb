@@ -1,4 +1,4 @@
-import { sculptureLocation } from "./garden-sculpture.js";
+import { sculptureLocation, sculptureName } from "./garden-sculpture.js";
 import { exhibitWall, gardenExhibits } from "./garden-exhibits.js";
 
 const ink = {
@@ -120,8 +120,8 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
     destination("rear-garden", "Rear Garden", -17, -26.175, 34, 6.15);
     destination("pool", "Reflecting pool", -7.5, -40.5, 15, 13.1);
     rect(sculptureLocation.x - 7.5, sculptureLocation.z - 1.15, 15, 2.3, "#427a72", ink.edge);
-    label("ID2026", sculptureLocation.x, sculptureLocation.z + 4.1, 20);
-    destination("id2026", "ID2026 sculpture", sculptureLocation.x - 9, sculptureLocation.z - 2.5, 18, 9);
+    label(sculptureName, sculptureLocation.x, sculptureLocation.z + 4.1, 20);
+    destination("garden-sculpture", `${sculptureName} sculpture`, sculptureLocation.x - 9, sculptureLocation.z - 2.5, 18, 9);
     label("Garden exhibits", gardenExhibits.x, gardenExhibits.z, 26);
     destination("garden-exhibits", "Garden exhibits", gardenExhibits.x - 13, gardenExhibits.z - 3, 26, 6);
     label("Credits", exhibitWall.creditsX - 2, exhibitWall.z, 13);

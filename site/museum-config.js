@@ -1,6 +1,7 @@
 // Shared museum title and NPC dialogue. Room content lives in rooms/.
 export const title = "Beyond the Clouds";
-export const subtitle = "ID 2026 - BS Meteorology 4 RVA Museum";
+export const cohortYear = 2023;
+export const subtitle = `ID ${cohortYear} - BS Meteorology 4 RVA Museum`;
 
 export const dialogueLines = {
   "bumbong": "Magandang gabi po! Mainit pa ang puto bumbong. May niyog at asukal din po.",
