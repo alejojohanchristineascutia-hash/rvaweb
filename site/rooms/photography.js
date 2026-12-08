@@ -2,6 +2,7 @@
 export default {
   id: "photography",
   name: "Photography",
+  entranceDescription: "Student photographs of clouds,\nlight and atmospheric optics.",
   descriptionTitle: "Beyond the Ordinary Sky",
   description: `The sky is more than a backdrop to our everyday lives; it is a canvas of ever-changing forms, colors, and light. Through the eyes of meteorology students, clouds become expressions of the atmosphere, while optical phenomena reveal the extraordinary ways sunlight interacts with the world around us. From fleeting cloud formations to brilliant displays of light, each photograph captures a moment of beauty that might otherwise go unnoticed.
 

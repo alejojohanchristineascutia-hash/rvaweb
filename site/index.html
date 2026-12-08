@@ -9,7 +9,6 @@
 <body>
 <main id="view" aria-label="First-person 3D gallery"></main>
 <header class="hud">
-  <div><h1 id="title">Beyond the Clouds</h1><p id="progress"></p></div>
   <nav aria-label="Museum navigation">
     <select id="time-of-day" aria-label="Time of day" hidden>
       <option value="day">Day</option>
@@ -47,7 +46,7 @@
     <nav class="walk-bar" aria-label="Walking controls">
       <button id="turn-around" type="button">Turn around</button>
       <button id="walk-back" type="button">Back</button>
-      <div class="walk-location"><span>Current location</span><strong id="walk-location">Front Plaza</strong></div>
+      <strong id="walk-location" class="walk-location" aria-label="Current location" aria-live="polite">Front Plaza</strong>
       <button id="walk-forward" type="button">Walk forward</button>
     </nav>
   </div>
@@ -65,7 +64,7 @@
 <aside id="voice-caption" role="status" aria-live="polite" hidden>
   <span id="voice-name"></span><p id="voice-text" lang="fil"></p>
 </aside>
-<footer id="guide"></footer>
+<footer id="guide" hidden></footer>
 <dialog id="welcome" aria-labelledby="welcome-title" open>
   <div class="opening-content">
     <div class="opening-ornament" aria-hidden="true"><span></span></div>

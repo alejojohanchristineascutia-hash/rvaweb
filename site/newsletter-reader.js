@@ -197,14 +197,14 @@ export function createNewsletterReader(dialog, soundEnabled) {
     if (moveFocus) (buttons.get(issue?.id) ?? buttons.values().next().value)?.focus();
   }
 
-  function selectBook(book, moveFocus = true) {
+  function selectBook(book, moveFocus = true, start = 0) {
     endTurn();
     dialog.dataset.view = "reading";
     info.hidden = false;
     showDetails(false);
     issue = book;
     spreads = bookSpreads(book);
-    index = 0;
+    index = Math.max(0, Math.min(start, spreads.length - 1));
     title.textContent = book.title;
     credit.textContent = `Created by ${book.author}`;
     caption.textContent = book.caption;
@@ -216,7 +216,7 @@ export function createNewsletterReader(dialog, soundEnabled) {
     well.scrollTo(0, 0);
     pageError.textContent = "";
     render();
-    if (moveFocus) next.focus();
+    if (moveFocus) (next.disabled ? previous : next).focus();
   }
 
   function turnPage(direction) {
@@ -292,15 +292,15 @@ export function createNewsletterReader(dialog, soundEnabled) {
     right.replaceChildren();
     const callback = afterClose;
     afterClose = undefined;
-    callback?.();
+    callback?.(dialog.dataset.view === "reading" ? issue?.id : undefined, index);
   });
 
-  return (id, onClose) => {
+  return (id, onClose, start = 0) => {
     afterClose = onClose;
     issue = newsletterIssues.find(book => book.id === id);
-    if (issue) selectBook(issue, false);
+    if (issue) selectBook(issue, false, start);
     else showShelf(false);
     dialog.showModal();
-    if (issue) next.focus();
+    if (issue) (next.disabled ? previous : next).focus();
   };
 }

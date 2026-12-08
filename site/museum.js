@@ -34,9 +34,9 @@ const showNewsletter = createNewsletterReader(byId("newsletter-reader"), () => e
 const roomSelect = byId("rooms");
 const artImage = byId("art-image");
 const prompt = byId("prompt");
+const movementGuide = byId("guide");
 const touch = matchMedia("(pointer: coarse)").matches;
 const viewed = new Set();
-const exhibitCount = new Set(rooms.flatMap(room => room.items.map(item => item.url))).size;
 const keys = new Set();
 let currentRoom = -1;
 let currentLocation = "Front Plaza";
@@ -44,7 +44,6 @@ let currentLocation = "Front Plaza";
 let engine;
 let returnToDirectory = false;
 
-byId("title").textContent = title;
 byId("welcome-title").textContent = title;
 byId("welcome-subtitle").textContent = subtitle;
 welcome.addEventListener("cancel", (event) => event.preventDefault());
@@ -94,9 +93,7 @@ for (const floor of [0, 1]) {
 }
 roomSelect.addEventListener("change", renderDirectory);
 
-function updateProgress() {
-  byId("progress").textContent = currentLocation + " · " + viewed.size + " / " +
-    exhibitCount + " viewed";
+function updateLocation() {
   byId("walk-location").textContent = currentLocation;
 }
 
@@ -150,28 +147,27 @@ function openDirectory() {
   directory.showModal();
 }
 
-function openNewsletter(issueId) {
+function openNewsletter(issueId, spread = 0, syncSpread) {
   releaseMovement();
   const fromDirectory = directory.open;
   if (fromDirectory) directory.close();
-  showNewsletter(issueId, () => {
+  showNewsletter(issueId, (closedIssueId, closedSpread) => {
+    if (closedIssueId === issueId) syncSpread?.(closedSpread);
     if (fromDirectory) {
       renderDirectory();
       directory.showModal();
     }
-  });
+  }, spread);
 }
 
 function openArtwork(item) {
   if (item.newsletterId) {
     viewed.add(item.url);
-    updateProgress();
     openNewsletter(item.newsletterId);
     return;
   }
   releaseMovement();
   viewed.add(item.url);
-  updateProgress();
   returnToDirectory = directory.open;
   if (returnToDirectory) directory.close();
   byId("art-title").textContent = item.title;
@@ -255,13 +251,15 @@ byId("browse").addEventListener("click", openDirectory);
 byId("enter").addEventListener("click", () => {
   welcome.close();
   engine?.startSound();
+  movementGuide.hidden = false;
+  window.setTimeout(() => { movementGuide.hidden = true; }, 6000);
 });
 byId("visit").addEventListener("click", () => {
   if (!engine) return;
   engine.guideTo(Number(roomSelect.value));
   directory.close();
 });
-updateProgress();
+updateLocation();
 byId("enter").disabled = true;
 byId("visit").disabled = true;
 byId("welcome-help").textContent = "Preparing the exhibition…";
@@ -289,7 +287,7 @@ try {
   byId("visit").disabled = false;
   byId("visitor-controls").hidden = false;
   byId("touch-actions").hidden = !touch;
-  byId("guide").textContent = touch
+  movementGuide.textContent = touch
     ? "Drag to look · Hold Sprint while moving · Tap a sign or exhibit"
     : "WASD to walk · Shift to sprint · E to interact · Esc to release mouse";
   byId("welcome-help").hidden = true;
@@ -299,7 +297,8 @@ try {
     "The 3D view could not start. Check that your browser supports WebGL and has graphics acceleration enabled. You can still browse every exhibit.";
   byId("browse").hidden = false;
   byId("enter").hidden = true;
-  byId("guide").textContent = "Use Exhibits to browse the collection.";
+  movementGuide.textContent = "Use Exhibits to browse the collection.";
+  movementGuide.hidden = false;
 }
 
 function createGallery(THREE) {
@@ -351,6 +350,8 @@ function createGallery(THREE) {
   const columnRows = [-12.30, -.25, 12.3];
   const lobbyVisitors = [];
   const galleryAnimations = [];
+  const newsletterHints = [];
+  const newsletterHintPoint = new THREE.Vector3();
   const staticBatchMeshes = [];
   let performanceTV;
   const wings = rooms.map((room, index) => {
@@ -487,11 +488,15 @@ function createGallery(THREE) {
     pen.font = size + "px Georgia";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
-    pen.fillText(text, canvas.width / 2, canvas.height * (detail ? .36 : .5), canvas.width - (weatherSign ? 158 : 42));
+    const detailLines = detail ? detail.split("\n") : [];
+    const multiline = detailLines.length > 1;
+    pen.fillText(text, canvas.width / 2, canvas.height * (multiline ? .27 : detail ? .36 : .5),
+      canvas.width - (weatherSign ? 158 : 42));
     if (detail) {
-      pen.font = "24px system-ui";
+      pen.font = `${multiline ? 36 : 24}px system-ui`;
       pen.fillStyle = "#d8e6df";
-      pen.fillText(detail, canvas.width / 2, canvas.height * .76, canvas.width - 158);
+      detailLines.forEach((line, index) => pen.fillText(line, canvas.width / 2,
+        canvas.height * (multiline ? .56 + index * .17 : .76), canvas.width - (weatherSign ? 158 : 62)));
     }
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
@@ -1441,17 +1446,22 @@ function createGallery(THREE) {
       const sculpture = createNewsletterDisplay({ THREE, parent: roomGroup, issue, x, z, index,
         queueTexture: queueExhibitTexture, loadTexture: getExhibitTexture,
         registerTarget: object => targets.push(object), registerAnimation: update => galleryAnimations.push(update),
-        reduceMotion: () => reduceMotion.matches, onOpen: openNewsletter });
-      const controls = label(touch ? "TAP PAGES · TAP FRAME TO READ" : "CLICK PAGES · E TO OPEN READER",
-        2.35, .22, sculpture, 33);
-      controls.position.set(0, 3.20, .045);
+        reduceMotion: () => reduceMotion.matches, touch, onOpen: openNewsletter });
+      newsletterHints.push({ object: sculpture, hint: touch
+        ? "Tap a page to turn it · Tap the frame to open the reader"
+        : "Click a page to turn it · E opens the reader" });
       newsletterPlaque({ title: issue.title, author: issue.author, newsletterId: issue.id }, sculpture, 2.55, .96);
       markFixture(galleryFixtures, x, z, 3.25, 2.75);
       return sculpture;
     };
     const newsletterRack = (issues, x, z) => {
       const rack = createNewsletterRack({ THREE, parent: roomGroup, issues, x, z,
-        queueTexture: queueExhibitTexture, registerTarget: object => targets.push(object), onOpen: openNewsletter });
+        queueTexture: queueExhibitTexture, registerTarget: object => {
+          targets.push(object);
+          newsletterHints.push({ object, hint: touch ? "Tap a book cover to read" : "Click a book cover or aim and press E to read" });
+          object.userData.interaction.prompt = touch ? `Tap · ${object.userData.interaction.title}`
+            : `Click or E · ${object.userData.interaction.title}`;
+        }, onOpen: openNewsletter });
       markFixture(galleryFixtures, x, z - .90, 10.8, 2.6);
       return rack;
     };
@@ -1912,9 +1922,9 @@ function createGallery(THREE) {
     targets = wing.targets;
     textureQueue = wing.textureQueue;
     furnishRoom(room, look);
-    box(1.35, .88, .12, 2.55, 1.52, .20, walnut, roomGroup);
-    const description = label("Lorem Ipsum Dolar", 1.20, .64, roomGroup, 31);
-    description.position.set(2.55, 1.52, .272);
+    box(1.78, .92, .12, 2.80, 1.52, .20, walnut, roomGroup);
+    const description = label(room.name, 1.65, .76, roomGroup, 57, false, room.entranceDescription);
+    description.position.set(2.80, 1.52, .272);
     const returnSign = label(floor ? "Second Floor" : "Grand Lobby", 2.61, .33, roomGroup, 43);
     returnSign.position.set(0, 3.78, -.23);
     returnSign.rotation.y = Math.PI;
@@ -4609,7 +4619,7 @@ function createGallery(THREE) {
     if (room !== currentRoom || location !== currentLocation) {
       currentRoom = room;
       currentLocation = location;
-      updateProgress();
+      updateLocation();
     }
     syncGalleryLighting(place.wing);
   }
@@ -4755,6 +4765,7 @@ function createGallery(THREE) {
       joystick.forward + (walkTime ? buttonWalk : 0);
     const strafe = Number(keys.has("KeyD")) - Number(keys.has("KeyA")) + joystick.right;
     if (!forward && !strafe) return;
+    if (!movementGuide.hidden) movementGuide.hidden = true;
     const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
     const speed = (sprint ? 8.1 : 4.75) * dt / Math.max(1, Math.hypot(forward, strafe));
     if (standFromBench) {
@@ -4882,6 +4893,19 @@ function createGallery(THREE) {
       object.userData.interaction && (!object.userData.interaction.landmark || distance <= 4.6)
     );
     return hit?.object.userData.interaction;
+  }
+
+  function nearbyNewsletterHint() {
+    if (rooms[currentRoom]?.id !== "newsletter") return "";
+    let distance = 4 ** 2;
+    let hint = "";
+    for (const { object, hint: text } of newsletterHints) {
+      const candidate = camera.position.distanceToSquared(object.getWorldPosition(newsletterHintPoint));
+      if (candidate >= distance) continue;
+      distance = candidate;
+      hint = text;
+    }
+    return hint;
   }
 
   buildEnvironment();
@@ -5148,7 +5172,7 @@ function createGallery(THREE) {
     }
     if (now >= nextInteractionCheck) {
       aimed = hitInteraction(center);
-      const hint = aimed ? aimed.prompt ?? ((touch ? "" : "E · ") + aimed.title) : "";
+      const hint = aimed ? aimed.prompt ?? ((touch ? "" : "E · ") + aimed.title) : nearbyNewsletterHint();
       if (prompt.textContent !== hint) prompt.textContent = hint;
       nextInteractionCheck = now + 120;
     }
