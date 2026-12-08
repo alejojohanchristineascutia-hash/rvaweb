@@ -1,3 +1,6 @@
+import { sculptureLocation } from "./garden-sculpture.js";
+import { exhibitWall, gardenExhibits } from "./garden-exhibits.js";
+
 const ink = {
   paper: "#efdfbb", edge: "#e2c58a", wall: "#694c32",
   tile: "#a98c5c", lawn: "#294b40", water: "#397875", path: "#bda77b",
@@ -116,6 +119,15 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
     destination("front-plaza", "Front Plaza", -15.55, 17.3, 31.1, 36.7);
     destination("rear-garden", "Rear Garden", -17, -26.175, 34, 6.15);
     destination("pool", "Reflecting pool", -7.5, -40.5, 15, 13.1);
+    rect(sculptureLocation.x - 7.5, sculptureLocation.z - 1.15, 15, 2.3, "#427a72", ink.edge);
+    label("ID2026", sculptureLocation.x, sculptureLocation.z + 4.1, 20);
+    destination("id2026", "ID2026 sculpture", sculptureLocation.x - 9, sculptureLocation.z - 2.5, 18, 9);
+    label("Garden exhibits", gardenExhibits.x, gardenExhibits.z, 26);
+    destination("garden-exhibits", "Garden exhibits", gardenExhibits.x - 13, gardenExhibits.z - 3, 26, 6);
+    label("Credits", exhibitWall.creditsX - 2, exhibitWall.z, 13);
+    label("Met instruments", exhibitWall.instrumentsX + 2, exhibitWall.z, 17);
+    destination("garden-credits", "Contributor wall", exhibitWall.creditsX - 9, exhibitWall.z - 4, 14, 8);
+    destination("garden-instruments", "Meteorology showcase", exhibitWall.instrumentsX - 5, exhibitWall.z - 4, 12, 8);
     destination("weather-station", "Weather Station", 11, -41, 14, 11.5);
   } else {
     tiles(6, gardenStair.top, 10, -hallZ - gardenStair.top);
