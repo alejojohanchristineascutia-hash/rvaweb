@@ -58,6 +58,11 @@ toward the back wall. `depth` is the room length and `width` its width.
 | `woodBookshelf` | `(x, z)`; includes collision |
 | `brassReadingLamp` | `(x, z, baseHeight)` |
 | `horizontalExhibit` | `(item, x, z, height, width, depth, tilt, url = item.url)`; interactive image |
+| `cylinder` | `(topRadius, bottomRadius, height, color, parent = room)` |
+| `sphere` | `(radius, x, y, z, color)`; adds a sphere to the room |
+| `cone` | `(radius, height, x, y, z, color, segments = 8)`; adds a cone to the room |
+| `furnitureText` | `(text, width, height, x, y, z, rotationY = 0, fontSize = 34)`; wrapped text panel |
+| `readingLight` | `(color, x, y, z, intensity = 1, distance = 3)`; adds a point light to the room |
 
 The callback also receives `room`, `hero` (first exhibit, possibly undefined),
 `look`, and the shared wood color `walnut`. Check `hero` before using it if a room

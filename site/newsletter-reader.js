@@ -82,10 +82,12 @@ export function createNewsletterReader(dialog, soundEnabled) {
   let turn;
   let afterClose;
 
-  function pageImage(book, leaf, reportErrors = false) {
+  function pageImage(book, leaf, reportErrors = false, defer = false) {
     if (!leaf) return;
     const image = document.createElement("img");
-    image.src = newsletterPage(book, leaf.page).href;
+    const source = newsletterPage(book, leaf.page).href;
+    if (defer) image.dataset.deferredSrc = source;
+    else image.src = source;
     image.alt = leaf.half ? `${book.title}, sheet ${leaf.page}, ${leaf.half} side` :
       `${book.title}, page ${leaf.page}`;
     if (leaf.half) image.dataset.half = leaf.half;
@@ -102,7 +104,7 @@ export function createNewsletterReader(dialog, soundEnabled) {
     button.className = "newsletter-book-choice";
     const cover = document.createElement("span");
     cover.className = "shelf-cover";
-    const image = pageImage(book, bookSpreads(book)[0].right);
+    const image = pageImage(book, bookSpreads(book)[0].right, false, true);
     image.alt = "";
     image.loading = "lazy";
     cover.append(image);
@@ -162,6 +164,10 @@ export function createNewsletterReader(dialog, soundEnabled) {
   }
 
   function showShelf(moveFocus) {
+    for (const image of shelf.querySelectorAll("img[data-deferred-src]")) {
+      image.src = image.dataset.deferredSrc;
+      delete image.dataset.deferredSrc;
+    }
     endTurn();
     dialog.dataset.view = "shelf";
     info.hidden = true;
