@@ -489,6 +489,14 @@ function createGallery(THREE) {
     return addMesh(new THREE.CylinderGeometry(top, base, h, 12), color, parent, true);
   }
 
+  function sphere(radius, color, parent = roomGroup) {
+    return addMesh(new THREE.SphereGeometry(radius, 20, 16), color, parent, true);
+  }
+
+  function torus(radius, tube, color, parent = roomGroup) {
+    return addMesh(new THREE.TorusGeometry(radius, tube, 10, 48), color, parent, true);
+  }
+
   function planter(x, z) {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
