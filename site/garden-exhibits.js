@@ -1,6 +1,8 @@
+import { cohortYear } from "./museum-config.js";
+
 export const gardenExhibits = { x: -23.4, z: -33.8 };
 export const exhibitWall = { creditsX: -30, instrumentsX: -16.8, z: -46 };
-export const artworkCredit = "artworks from ID2026";
+export const artworkCredit = `artworks from ID${cohortYear}`;
 
 export const credits = [
   ["Website and Content Curators", [
