@@ -3,6 +3,7 @@ import { featuredNewsletters, newsletterIssues } from "./newsletter-catalog.js";
 export default {
   id: "newsletter",
   name: "Newsletter",
+  entranceDescription: "Turn the pages of ten featured books,\nor pick a cover from the full collection.",
   placement: { floor: 0, side: -1, z: 7.25, layout: "reading" },
   minDepth: 28.5,
   look: { wall: 0xddd2b8, panel: 0x315c59, trim: 0xb9955c, beam: 0xffe2ad, spacing: 3.08 },

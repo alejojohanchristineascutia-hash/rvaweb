@@ -6,6 +6,7 @@ import newsletter from "../site/rooms/newsletter.js";
 import { featuredNewsletters, newsletterIssues } from "../site/rooms/newsletter-catalog.js";
 import { createNewsletterDisplay } from "../site/newsletter-display.js";
 import { createNewsletterRack } from "../site/newsletter-rack.js";
+import { bookSpreads } from "../site/newsletter-reader.js";
 
 test("ten featured book sculptures have distinct positions with a clear center aisle", () => {
   const displays = [], library = [];
@@ -45,10 +46,10 @@ test("all 24 covers are upright, elevated, unobstructed by chairs, and open the 
 });
 
 for (const id of featuredNewsletters) {
-  test(`${id}: sculptural pages turn in place and the book still opens its reader`, async () => {
+  test(`${id}: the sculpture and reader use the same spreads and keep their place`, async () => {
     const issue = newsletterIssues.find(book => book.id === id);
     const parent = new THREE.Group(), pages = [], targets = [], opened = [], loads = [];
-    let animate;
+    let animate, sync;
     const display = createNewsletterDisplay({ THREE, parent, issue, x: -3.32, z: -4.2, index: 0,
       queueTexture: (mesh, url) => pages.push({ mesh, url }),
       loadTexture: async url => {
@@ -60,10 +61,11 @@ for (const id of featuredNewsletters) {
       },
       registerAnimation: update => { animate = update; },
       reduceMotion: () => false,
-      registerTarget: target => targets.push(target), onOpen: id => opened.push(id),
+      registerTarget: target => targets.push(target),
+      onOpen: (id, spread, onClose) => { opened.push({ id, spread }); sync = onClose; },
     });
     assert.equal(display.userData.newsletterId, id);
-    assert.equal(pages.length, 2);
+    assert.equal(pages.length, 1, "only the right cover is populated initially");
     for (const { mesh, url } of pages) {
       assert.ok(existsSync(new URL(url)), url);
       assert.ok(url.includes(`/issues/${id}/`));
@@ -74,25 +76,36 @@ for (const id of featuredNewsletters) {
       }
     }
     assert.ok(pages[0].url.endsWith("/01.webp"));
-    assert.ok(pages[1].url.endsWith(issue.aspect > 1 ? "/01.webp" : "/02.webp"));
-    const [left, right] = pages.map(({ mesh }) => mesh.userData.interaction);
+    const [leftPage, rightPage] = targets.filter(target => target.geometry.type === "PlaneGeometry");
+    const { interaction: left } = leftPage.userData;
+    const { interaction: right } = rightPage.userData;
+    const expected = bookSpreads(issue);
+    const assertSpread = index => {
+      for (const [page, side] of [[leftPage, "left"], [rightPage, "right"]]) {
+        const leaf = expected[index][side];
+        if (leaf) assert.ok(page.material.map.name.endsWith(`/${String(leaf.page).padStart(2, "0")}.webp`));
+        else assert.equal(page.material.map, null);
+      }
+    };
     await left.activate();
     assert.equal(loads.length, 0, "the first spread has no previous pages");
     await right.activate();
-    const [leftPage, rightPage] = pages.map(({ mesh }) => mesh);
     animate(1);
     animate(1.6);
-    assert.ok(leftPage.material.map.name.endsWith(issue.aspect > 1 ? "/02.webp" : "/03.webp"));
-    assert.ok(rightPage.material.map.name.endsWith(issue.aspect > 1 ? "/02.webp" : "/04.webp"));
+    assertSpread(1);
     assert.deepEqual(opened, [], "clicking a page keeps the visitor in the gallery");
+    right.keyboardActivate();
+    const last = expected.length - 1;
+    await sync(last);
+    assertSpread(last);
+    await right.activate();
+    assertSpread(last);
     await left.activate();
     animate(2);
     animate(2.6);
-    assert.ok(leftPage.material.map.name.endsWith("/01.webp"));
-    assert.ok(rightPage.material.map.name.endsWith(issue.aspect > 1 ? "/01.webp" : "/02.webp"));
-    right.keyboardActivate();
-    targets.find(target => !pages.some(({ mesh }) => mesh === target)).userData.interaction.activate();
-    assert.deepEqual(opened, [id, id]);
+    assertSpread(last - 1);
+    targets.find(target => target.geometry.type === "BoxGeometry").userData.interaction.activate();
+    assert.deepEqual(opened, [{ id, spread: 1 }, { id, spread: last - 1 }]);
     display.traverse(object => assert.ok([...object.position, ...object.scale].every(Number.isFinite)));
   });
 }
