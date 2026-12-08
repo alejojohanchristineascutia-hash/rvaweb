@@ -2,6 +2,7 @@
 export default {
   id: "rs-maps",
   name: "RS Maps",
+  entranceDescription: "Remote sensing maps of terrain,\ncoastlines and environmental change.",
   placement: { floor: 1, side: 1, z: -7.25, layout: "maps" },
   look: { wall:0x3b291f, panel:0x5b4030, trim:0x9a7654, beam:0xd4b184, spacing:3.13 },
   items: [
