@@ -2,6 +2,7 @@
 export default {
   id: "artworks",
   name: "Artworks",
+  entranceDescription: "Student artworks inspired by weather,\nfrom data sketches to visual experiments.",
   placement: { floor: 0, side: -1, z: -7.25, layout: "salon" },
   look: { wall:0x3b433e, panel:0xe5d9c3, trim:0xc5b28e, beam:0xffe2b4, spacing:3.08 },
   items: [

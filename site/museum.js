@@ -1,11 +1,31 @@
-import { title, dialogueLines } from "./museum-config.js";
+import { title, subtitle, dialogueLines } from "./museum-config.js";
 import { rooms } from "./rooms/index.js";
 import { drawMuseumMap } from "./museum-map.js";
 import { createWeatherRadar } from "./weather-radar.js";
 import { createNewsletterReader } from "./newsletter-reader.js";
 import { bindMovementPad, findWalkingRoute } from "./museum-navigation.js";
+import { createNewsletterDisplay } from "./newsletter-display.js";
+import { createNewsletterRack } from "./newsletter-rack.js";
+import { createPerformanceTV } from "./performance-tv.js";
+import { exteriorWalkSegments } from "./gallery-clearance.js";
+import { addGardenSculpture, sculptureLocation } from "./garden-sculpture.js";
+import { artworkCredit, exhibitWall, gardenExhibits, instruments, paintCreditWall, renderGardenCredits } from "./garden-exhibits.js";
 
 const byId = (id) => document.getElementById(id);
+renderGardenCredits(byId("garden-credits-groups"));
+byId("garden-artwork-credit").textContent = artworkCredit;
+for (const [name, description] of instruments) {
+  const term = document.createElement("dt");
+  term.textContent = name;
+  const detail = document.createElement("dd");
+  detail.textContent = description;
+  byId("garden-instrument-list").append(term, detail);
+}
+byId("garden-balloon-launch").addEventListener("click", () => {
+  byId("garden-instruments").close();
+  engine?.teleport("weather-station");
+  byId("weather-station").showModal();
+});
 const view = byId("view");
 const welcome = byId("welcome");
 const directory = byId("directory");
@@ -14,6 +34,7 @@ const showNewsletter = createNewsletterReader(byId("newsletter-reader"), () => e
 const roomSelect = byId("rooms");
 const artImage = byId("art-image");
 const prompt = byId("prompt");
+const movementGuide = byId("guide");
 const touch = matchMedia("(pointer: coarse)").matches;
 const viewed = new Set();
 const keys = new Set();
@@ -23,7 +44,8 @@ let currentLocation = "Front Plaza";
 let engine;
 let returnToDirectory = false;
 
-byId("title").textContent = title;
+byId("welcome-title").textContent = title;
+byId("welcome-subtitle").textContent = subtitle;
 welcome.addEventListener("cancel", (event) => event.preventDefault());
 const mapRooms = [];
 for (const floor of [0, 1]) {
@@ -71,9 +93,7 @@ for (const floor of [0, 1]) {
 }
 roomSelect.addEventListener("change", renderDirectory);
 
-function updateProgress() {
-  byId("progress").textContent = currentLocation + " · " + viewed.size + " / " +
-    rooms.reduce((sum, room) => sum + room.items.length, 0) + " viewed";
+function updateLocation() {
   byId("walk-location").textContent = currentLocation;
 }
 
@@ -87,12 +107,18 @@ function renderDirectory() {
   const list = byId("exhibits");
   list.replaceChildren();
   const { id, items } = rooms[Number(roomSelect.value)];
-  if (id === "newsletter") {
+  if (id === "newsletter" || id === "reading-room") {
     const library = document.createElement("button");
     library.className = "newsletter-library-link";
     library.textContent = "Choose a newsletter book";
     library.addEventListener("click", () => openNewsletter());
     list.append(library);
+  }
+  if (id === "reading-room") {
+    const watch = document.createElement("button");
+    watch.textContent = "Watch performance TV";
+    watch.addEventListener("click", () => { directory.close(); engine?.openPerformanceTV(); });
+    list.append(watch);
   }
   if (!items.length) {
     const status = document.createElement("p");
@@ -121,28 +147,27 @@ function openDirectory() {
   directory.showModal();
 }
 
-function openNewsletter(issueId) {
+function openNewsletter(issueId, spread = 0, syncSpread) {
   releaseMovement();
   const fromDirectory = directory.open;
   if (fromDirectory) directory.close();
-  showNewsletter(issueId, () => {
+  showNewsletter(issueId, (closedIssueId, closedSpread) => {
+    if (closedIssueId === issueId) syncSpread?.(closedSpread);
     if (fromDirectory) {
       renderDirectory();
       directory.showModal();
     }
-  });
+  }, spread);
 }
 
 function openArtwork(item) {
   if (item.newsletterId) {
     viewed.add(item.url);
-    updateProgress();
     openNewsletter(item.newsletterId);
     return;
   }
   releaseMovement();
   viewed.add(item.url);
-  updateProgress();
   returnToDirectory = directory.open;
   if (returnToDirectory) directory.close();
   byId("art-title").textContent = item.title;
@@ -226,13 +251,15 @@ byId("browse").addEventListener("click", openDirectory);
 byId("enter").addEventListener("click", () => {
   welcome.close();
   engine?.startSound();
+  movementGuide.hidden = false;
+  window.setTimeout(() => { movementGuide.hidden = true; }, 6000);
 });
 byId("visit").addEventListener("click", () => {
   if (!engine) return;
   engine.guideTo(Number(roomSelect.value));
   directory.close();
 });
-updateProgress();
+updateLocation();
 byId("enter").disabled = true;
 byId("visit").disabled = true;
 byId("welcome-help").textContent = "Preparing the exhibition…";
@@ -244,6 +271,7 @@ byId("directory-button").disabled = false;
 try {
   const THREE = await import("./vendor/three.module.min.js");
   engine = createGallery(THREE);
+  byId("graphics-option").hidden = false;
   byId("lobby-button").hidden = false;
   byId("map-button").hidden = false;
   byId("sound-toggle").hidden = false;
@@ -259,7 +287,7 @@ try {
   byId("visit").disabled = false;
   byId("visitor-controls").hidden = false;
   byId("touch-actions").hidden = !touch;
-  byId("guide").textContent = touch
+  movementGuide.textContent = touch
     ? "Drag to look · Hold Sprint while moving · Tap a sign or exhibit"
     : "WASD to walk · Shift to sprint · E to interact · Esc to release mouse";
   byId("welcome-help").hidden = true;
@@ -269,14 +297,14 @@ try {
     "The 3D view could not start. Check that your browser supports WebGL and has graphics acceleration enabled. You can still browse every exhibit.";
   byId("browse").hidden = false;
   byId("enter").hidden = true;
-  byId("guide").textContent = "Use Exhibits to browse the collection.";
+  movementGuide.textContent = "Use Exhibits to browse the collection.";
+  movementGuide.hidden = false;
 }
 
 function createGallery(THREE) {
   const constrainedDevice = touch || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
     (navigator.deviceMemory && navigator.deviceMemory <= 4);
   const renderer = new THREE.WebGLRenderer({ antialias: !constrainedDevice, powerPreference: "low-power" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, constrainedDevice ? 1 : 1.25));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
@@ -303,8 +331,15 @@ function createGallery(THREE) {
   ray.far = 7;
   const center = new THREE.Vector2();
   const pointer = new THREE.Vector2();
+  const viewFrustum = new THREE.Frustum();
+  const viewProjection = new THREE.Matrix4();
+  const animationBounds = new THREE.Sphere();
   const textures = new THREE.TextureLoader();
   const exhibitTextures = new Map();
+  let pendingExhibitTextures = 0;
+  let nextTextureStart = 0;
+  const lowGraphics = byId("low-graphics");
+  let nextFrame = 0;
   const clock = new THREE.Clock();
   const width = 12.25;
   const height = 5.35;
@@ -314,10 +349,25 @@ function createGallery(THREE) {
   const stairHalf = 2.90, stairBottom = 3.18, stairTop = -10.15;
   const columnRows = [-12.30, -.25, 12.3];
   const lobbyVisitors = [];
-  const wings = rooms.map((room, index) => ({
-    ...room.placement, index, fixtures: [], targets: [], visitors: [], textureQueue: [], viewPoints: [],
-    depth: Math.max(11.8, 5.9 + Math.ceil(Math.max(0, room.items.length - 1) / 2) * 3.12),
-  }));
+  const galleryAnimations = [];
+  const newsletterHints = [];
+  const newsletterHintPoint = new THREE.Vector3();
+  const staticBatchMeshes = [];
+  let performanceTV;
+  const wings = rooms.map((room, index) => {
+    const panelCount = room.placement.layout === "photo"
+      ? Math.min(8, room.items.filter(item => item.display === "panel").length)
+      : 0;
+    const displayCount = room.items.length - panelCount;
+    const photoLanes = Math.ceil(Math.max(0, displayCount - 1) / 2);
+    const depth = room.placement.layout === "photo"
+      ? 3.78 + Math.max(0, photoLanes - 1) * room.look.spacing + 2.5
+      : 5.9 + Math.ceil(Math.max(0, displayCount - 1) / 2) * 3.12;
+    return {
+      ...room.placement, index, fixtures: [], targets: [], visitors: [], textureQueue: [], viewPoints: [],
+      depth: Math.max(11.8, depth, room.minDepth ?? 0),
+    };
+  });
   let surface = "plaza";
   let standFromBench;
   let depth, roomGroup, targets, aimed, visitors, accent, textureQueue;
@@ -327,12 +377,53 @@ function createGallery(THREE) {
 
   function resize() {
     const { innerWidth, innerHeight } = window;
+    const normalRatio = Math.min(window.devicePixelRatio, constrainedDevice ? 1 : 1.25);
+    renderer.setPixelRatio(lowGraphics.checked ? Math.min(normalRatio, .75) : normalRatio);
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   }
   window.addEventListener("resize", resize);
+  lowGraphics.addEventListener("change", resize);
   resize();
+
+  function inView(x, y, z, radius) {
+    animationBounds.center.set(x, y, z);
+    animationBounds.radius = radius;
+    return viewFrustum.intersectsSphere(animationBounds);
+  }
+
+  function buildStaticBatches() {
+    scene.updateMatrixWorld(true);
+    const batches = new Map();
+    const position = new THREE.Vector3();
+    for (const mesh of staticBatchMeshes) {
+      const { geometry, material } = mesh;
+      position.setFromMatrixPosition(mesh.matrixWorld);
+      // Keep each batch local so Three.js can still frustum-cull distant sectors.
+      const sector = [Math.floor(position.x / 24), Math.floor(position.z / 24)];
+      const key = JSON.stringify([
+        sector, geometry.type, geometry.parameters, material.color.getHex(), material.side,
+        mesh.castShadow, mesh.receiveShadow,
+      ], (_, value) => typeof value === "number" ? Number(value.toFixed(12)) : value);
+      if (!batches.has(key)) batches.set(key, []);
+      batches.get(key).push(mesh);
+    }
+    for (const meshes of batches.values()) {
+      if (meshes.length < 2) continue;
+      const [first] = meshes;
+      const batch = new THREE.InstancedMesh(first.geometry, first.material, meshes.length);
+      batch.castShadow = first.castShadow;
+      batch.receiveShadow = first.receiveShadow;
+      meshes.forEach((mesh, index) => {
+        batch.setMatrixAt(index, mesh.matrixWorld);
+        mesh.removeFromParent();
+      });
+      batch.computeBoundingSphere();
+      scene.add(batch);
+    }
+    staticBatchMeshes.length = 0;
+  }
 
   function addMesh(geometry, color, parent = roomGroup, lit = false) {
     const material = lit
@@ -349,13 +440,47 @@ function createGallery(THREE) {
     return mesh;
   }
 
-  function label(text, w, h, parent, size = 32) {
+  function label(text, w, h, parent, size = 32, weatherSign = false, detail = "") {
     const canvas = document.createElement("canvas");
     canvas.width = 768;
     canvas.height = Math.max(64, Math.round(768 * h / w));
     const pen = canvas.getContext("2d");
-    pen.fillStyle = "#212722";
+    if (weatherSign) {
+      const enamel = pen.createLinearGradient(0, 0, canvas.width, canvas.height);
+      enamel.addColorStop(0, "#122432");
+      enamel.addColorStop(1, "#265450");
+      pen.fillStyle = enamel;
+    } else {
+      pen.fillStyle = "#212722";
+    }
     pen.fillRect(0, 0, canvas.width, canvas.height);
+    if (weatherSign) {
+      const centerY = canvas.height / 2;
+      pen.strokeStyle = "#a4cdcb44";
+      pen.lineWidth = 1.5;
+      for (const side of [0, canvas.width]) {
+        for (let ring = 0; ring < 4; ring++) {
+          pen.beginPath();
+          pen.ellipse(side, centerY, 31 + ring * 15, 11 + ring * 7, 0, 0, 2 * Math.PI);
+          pen.stroke();
+        }
+      }
+      // A small cloud and wind strokes sit clear of the room name.
+      pen.strokeStyle = "#e6cd96";
+      pen.lineWidth = 2.4;
+      pen.lineCap = "round";
+      pen.beginPath();
+      pen.moveTo(30, centerY + 2);
+      pen.bezierCurveTo(23, centerY + 2, 23, centerY - 9, 32, centerY - 9);
+      pen.bezierCurveTo(34, centerY - 21, 50, centerY - 21, 54, centerY - 10);
+      pen.bezierCurveTo(65, centerY - 13, 70, centerY + 2, 58, centerY + 2);
+      pen.closePath();
+      pen.moveTo(34, centerY + 9);
+      pen.lineTo(58, centerY + 9);
+      pen.moveTo(41, centerY + 15);
+      pen.lineTo(51, centerY + 15);
+      pen.stroke();
+    }
     pen.strokeStyle = "#b89856";
     pen.lineWidth = 2;
     pen.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
@@ -363,7 +488,16 @@ function createGallery(THREE) {
     pen.font = size + "px Georgia";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
-    pen.fillText(text, canvas.width / 2, canvas.height / 2, canvas.width - 42);
+    const detailLines = detail ? detail.split("\n") : [];
+    const multiline = detailLines.length > 1;
+    pen.fillText(text, canvas.width / 2, canvas.height * (multiline ? .27 : detail ? .36 : .5),
+      canvas.width - (weatherSign ? 158 : 42));
+    if (detail) {
+      pen.font = `${multiline ? 36 : 24}px system-ui`;
+      pen.fillStyle = "#d8e6df";
+      detailLines.forEach((line, index) => pen.fillText(line, canvas.width / 2,
+        canvas.height * (multiline ? .56 + index * .17 : .76), canvas.width - (weatherSign ? 158 : 62)));
+    }
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const sign = addMesh(new THREE.PlaneGeometry(w, h), 0xffffff, parent);
@@ -374,13 +508,14 @@ function createGallery(THREE) {
   function newsletterPlaque(item, mount, width, top) {
     const canvas = document.createElement("canvas");
     canvas.width = 1080;
-    canvas.height = 340;
+    canvas.height = item.plaqueHeight ?? 320;
+    const scale = canvas.height / 320;
     const pen = canvas.getContext("2d");
     pen.fillStyle = "#272923";
     pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.strokeStyle = "#bd9c60";
     pen.lineWidth = 5;
-    pen.strokeRect(10, 10, 1060, 320);
+    pen.strokeRect(10, 10, 1060, canvas.height - 20);
     pen.textBaseline = "top";
 
     function paragraph(text, top, font, color, lineHeight) {
@@ -401,17 +536,20 @@ function createGallery(THREE) {
       return top + lineHeight;
     }
 
-    const titleEnd = paragraph(item.title, 27, "bold 43px Georgia", "#f7e7c8", 47);
-    const creditEnd = paragraph(`Created by ${item.author}`, titleEnd + 8,
-      "bold 32px system-ui", "#efcd91", 40);
-    paragraph(item.caption, creditEnd + 13, "32px system-ui", "#f1ece1", 42);
+    const titleEnd = paragraph(item.title, 27 * scale, `bold ${43 * scale}px Georgia`, "#f7e7c8", 47 * scale);
+    const credit = item.credit ?? item.author;
+    const creditEnd = credit
+      ? paragraph(`${item.creditLabel ?? "Created by"} ${credit}`, titleEnd + 8 * scale, `bold ${32 * scale}px system-ui`, "#efcd91", 40 * scale)
+      : titleEnd;
+    if (item.caption) paragraph(item.caption, creditEnd + 13 * scale, `${32 * scale}px system-ui`, "#f1ece1", 42 * scale);
 
-    const card = addMesh(new THREE.PlaneGeometry(width, width * 340 / 1080), 0xffffff, mount);
+    const cardHeight = width * canvas.height / canvas.width;
+    const card = addMesh(new THREE.PlaneGeometry(width, cardHeight), 0xffffff, mount);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     card.material.map = texture;
     card.material.toneMapped = false;
-    card.position.set(0, top - width * 340 / 2160, .11);
+    card.position.set(0, top - cardHeight / 2, .11);
     card.userData.interaction = { title: `Read ${item.title}`, activate: () => openArtwork(item) };
     targets.push(card);
   }
@@ -441,8 +579,8 @@ function createGallery(THREE) {
       const uv = sheet.geometry.attributes.uv;
       for(let i=0;i<uv.count;i++) uv.setXY(i,u+uv.getX(i)*spanU,v+uv.getY(i)*spanV);
     }
-    if (item.newsletterId && plaqueOffset > 0) {
-      newsletterPlaque(item, mount, Math.min(maxW + .15, 3.40), -h / 2 - .14);
+    if ((item.newsletterId || item.credit || item.author || item.caption) && plaqueOffset > 0) {
+      newsletterPlaque(item, mount, item.plaqueWidth ?? Math.min(maxW + .15, 3.40), -h / 2 - .14);
     } else if (plaqueOffset > 0) {
       const plaque = label(item.title.slice(0,75),Math.min(2.45,maxW),.235,mount,43);
       plaque.position.set(0,-h/2-plaqueOffset,.10);
@@ -503,13 +641,20 @@ function createGallery(THREE) {
 
   function queueExhibitTexture(mesh, url) {
     mesh.material.toneMapped = false;
-    textureQueue.push(() => getExhibitTexture(url).then(texture => {
-      mesh.material.map = texture;
-      mesh.material.color.set(0xffffff);
-      mesh.material.needsUpdate = true;
+    textureQueue.push({ mesh, url, material: mesh.material });
+  }
+
+  function loadExhibitTexture({ material, url }) {
+    pendingExhibitTextures++;
+    getExhibitTexture(url).then(texture => {
+      material.map = texture;
+      material.color.set(0xffffff);
+      material.needsUpdate = true;
     }).catch(() => {
-      mesh.material.color.set(0x897562);
-    }));
+      material.color.set(0x897562);
+    }).finally(() => {
+      pendingExhibitTextures--;
+    });
   }
 
   function getExhibitTexture(url) {
@@ -529,6 +674,9 @@ function createGallery(THREE) {
       texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
       texture.needsUpdate = true;
       return texture;
+    }).catch(error => {
+      exhibitTextures.delete(url);
+      throw error;
     });
     exhibitTextures.set(url,pending);
     return pending;
@@ -536,6 +684,14 @@ function createGallery(THREE) {
 
   function cylinder(top, base, h, color, parent) {
     return addMesh(new THREE.CylinderGeometry(top, base, h, 12), color, parent, true);
+  }
+
+  function sphere(radius, color, parent = roomGroup) {
+    return addMesh(new THREE.SphereGeometry(radius, 20, 16), color, parent, true);
+  }
+
+  function torus(radius, tube, color, parent = roomGroup) {
+    return addMesh(new THREE.TorusGeometry(radius, tube, 10, 48), color, parent, true);
   }
 
   function planter(x, z) {
@@ -885,7 +1041,8 @@ function createGallery(THREE) {
       THREE.MathUtils.lerp(route[from].z, route[next].z, initialProgress)
     );
     group.rotation.y = Math.atan2(route[next].x - route[from].x, route[next].z - route[from].z);
-    const visitor = { group, legs, arms, route, next, pause: index * .65, phase: index, speed: .85 + .08 * index };
+    const visitor = { group, legs, arms, route, next, pause: index * .65, phase: index, speed: .85 + .08 * index,
+      armPose: design?.armPose };
     visitors.push(visitor);
     return visitor;
   }
@@ -954,6 +1111,8 @@ function createGallery(THREE) {
       box(.065, .007, depth - .48, side * 4.33, -.005, -depth / 2, 0x6e5740);
       if (!(room.id === "artworks" && side > 0)) planter(side * (width / 2 - 1.1), -1.17);
       if (room.id !== "rs-maps") planter(side * (width / 2 - 1.1), -depth + 1.02);
+      if (room.id !== "photography") planter(side * (width / 2 - 1.1), -1.17);
+      if (room.id !== "photography" && room.id !== "rs-maps") planter(side * (width / 2 - 1.1), -depth + 1.02);
     }
     paving(roomGroup, "marble", width - .45, depth - .12, 0, -.002, -depth / 2, 2.18);
     for (const side of [-1, 1]) {
@@ -1023,7 +1182,7 @@ function createGallery(THREE) {
     markFixture(galleryFixtures, x, z, along ? .68 : span, along ? span : .68);
   }
 
-  function pictureWash(mount, w, h, color) {
+  function pictureWash(mount, w, h, color, front = false) {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
     const pen = c.getContext("2d");
@@ -1038,7 +1197,7 @@ function createGallery(THREE) {
     panel.material.transparent = true;
     panel.material.depthWrite = false;
     panel.material.opacity = .48;
-    panel.position.set(0, .14, -.105);
+    panel.position.set(0, front ? 0 : .14, front ? .075 : -.105);
   }
 
   function displayTable(x, z, w, d, tableTop, style) {
@@ -1090,25 +1249,102 @@ function createGallery(THREE) {
     glow(roomGroup, 0xffd375, x, y + .340, z, .65, .26);
   }
 
-  function woodBookshelf(x, z) {
+  function woodBookshelf(x, z, rotation = -Math.PI / 2, tall = false, issues = []) {
     const shelf = new THREE.Group();
     shelf.position.set(x, 0, z);
-    shelf.rotation.y = -Math.PI / 2;
+    shelf.rotation.y = rotation;
     roomGroup.add(shelf);
-    dress(box(2.78, .06, .62, 0, 1.08, 0, carvedWood, shelf), "timber", 3, 1);
-    dress(box(2.74, .88, .065, 0, .56, -.275, carvedWood, shelf), "timber", 3, 1);
-    for (const y of [.13, .55]) box(2.73,.056,.56,0,y,0,carvedWood,shelf);
-    for (const x of [-1.34, 1.34]) box(.086,1.03,.59,x,.56,0,walnut,shelf);
-    for (let i=0;i<12;i++) {
-      const h=.22+(i%4)*.025;
-      const book=box(.068+(i%3)*.014,h,.29,-1.17+i*.15,.16+h/2,.11,
-        [0x86564d,0x7a8061,0x55475e,0xb1906d,0xbca381][i%5],shelf);
-      book.rotation.z=i%4===0 ? -.065 : 0;
+    const top = tall ? 2.55 : 1.08;
+    dress(box(2.78, .06, .62, 0, top, 0, carvedWood, shelf), "timber", 3, 1);
+    dress(box(2.74, top - .2, .065, 0, (top + .04) / 2, -.275, carvedWood, shelf),
+      "timber", 3, tall ? 3 : 1);
+    const levels = tall ? [.13, .55, 1.08, 1.57, 2.06] : [.13, .55];
+    for (const y of levels) box(2.73, .056, .56, 0, y, 0, carvedWood, shelf);
+    for (const x of [-1.34, 1.34]) box(.086, top - .05, .59, x, (top + .04) / 2, 0, walnut, shelf);
+    for (const y of tall ? [.13, .55, 1.57, 2.06] : [.13]) {
+      for (let i = 0; i < 12; i++) {
+        const h = .22 + (i % 4) * .025;
+        const book = box(.068 + (i % 3) * .014, h, .29, -1.17 + i * .15, y + .03 + h / 2, .11,
+          [0x86564d, 0x7a8061, 0x55475e, 0xb1906d, 0xbca381][(i + Math.round(y * 10)) % 5], shelf);
+        book.rotation.z = i % 4 === 0 ? -.065 : 0;
+      }
+    }
+    for (const [index, issue] of issues.entries()) {
+      const bookX = (index - (issues.length - 1) / 2) * .36;
+      const bookHeight = .32;
+      const bookWidth = bookHeight * (issue.aspect > 1 ? issue.aspect / 2 : issue.aspect);
+      box(bookWidth, bookHeight, .06, bookX, 1.27, .18, walnut, shelf);
+      const cover = addMesh(new THREE.PlaneGeometry(bookWidth, bookHeight), 0xe0ccaa, shelf);
+      cover.position.set(bookX, 1.27, .213);
+      if (issue.aspect > 1) {
+        const uv = cover.geometry.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, .5 + uv.getX(i) / 2);
+      }
+      queueExhibitTexture(cover, new URL(`./artworks/03%20Newsletter/issues/${issue.id}/01.webp`, import.meta.url).href);
+      cover.userData.interaction = { title: `Read ${issue.title}`, activate: () => openNewsletter(issue.id) };
+      targets.push(cover);
     }
     markFixture(galleryFixtures, x, z, .65, 2.78);
   }
 
-  function posterBoard(item, x, z) {
+  function chessDisplay(x, z, y) {
+    const board = new THREE.Group();
+    board.position.set(x, y, z);
+    roomGroup.add(board);
+    const square = .102;
+    const cream = 0xe6cf9f, dark = 0x3e3029;
+    box(.91, .048, .91, 0, .024, 0, walnut, board);
+    for (let row = 0; row < 8; row++) {
+      for (let file = 0; file < 8; file++) {
+        const px = (file - 3.5) * square, pz = (row - 3.5) * square;
+        box(square, .009, square, px, .052, pz, (file + row) % 2 ? dark : cream, board);
+        if (row > 1 && row < 6) continue;
+        const pawn = row === 1 || row === 6;
+        const color = row < 2 ? dark : cream;
+        const height = pawn ? .072 : [.086, .095, .102, .126, .118, .102, .095, .086][file];
+        cylinder(.027, .033, .017, color, board).position.set(px, .065, pz);
+        cylinder(.013, .023, height - .026, color, board).position.set(px, .06 + height / 2, pz);
+        if (!pawn && (file === 0 || file === 7)) {
+          box(.037, .024, .037, px, .057 + height, pz, color, board);
+        } else {
+          const crown = addMesh(new THREE.SphereGeometry(pawn ? .016 : .020, 8, 6), color, board, true);
+          crown.position.set(px, .057 + height, pz);
+        }
+      }
+    }
+  }
+
+  function sungkaDisplay(x, z) {
+    const display = new THREE.Group();
+    display.position.set(x, 1.12, z);
+    display.rotation.y = Math.PI / 2;
+    roomGroup.add(display);
+    dress(box(1.85, .075, .50, 0, .0375, 0, carvedWood, display), "timber", 2, 1);
+    for (const side of [-1, 1]) {
+      cylinder(.16, .16, .009, 0x422719, display).position.set(side * .74, .079, 0);
+      for (let i = 0; i < 7; i++) {
+        const cupX = (i - 3) * .166;
+        cylinder(.067, .067, .009, 0x422719, display).position.set(cupX, .079, side * .125);
+        for (const seed of [-1, 1]) {
+          const shellPiece = addMesh(new THREE.SphereGeometry(.025, 6, 4), shell, display, true);
+          shellPiece.position.set(cupX + seed * .025, .096, side * .125);
+          shellPiece.scale.y = .53;
+        }
+      }
+    }
+    const sign = label("Sungka", .62, .18, display, 36);
+    sign.position.set(0, .18, -.19);
+    const target = new THREE.Mesh(new THREE.BoxGeometry(1.85, .30, .50),
+      new THREE.MeshBasicMaterial({ visible: false }));
+    target.userData.interaction = { title: "About sungka", activate: () => takePlace(
+      "Sungka",
+      "Sungka is a Filipino game played by two people. Players take turns moving shells around the small cups and collecting them in the larger cups at either end."
+    ) };
+    display.add(target);
+    targets.push(target);
+  }
+
+  function posterBoard(item, x, z, scale = 1) {
     const easel = new THREE.Group();
     easel.position.set(x, 0, z);
     easel.rotation.y = x > 0 ? -.23 : .23;
@@ -1219,12 +1455,174 @@ function createGallery(THREE) {
       roomGroup.add(light);
       return light;
     };
+    const newsletterDisplay = (issue, x, z, index) => {
+      const sculpture = createNewsletterDisplay({ THREE, parent: roomGroup, issue, x, z, index,
+        queueTexture: queueExhibitTexture, loadTexture: getExhibitTexture,
+        registerTarget: object => targets.push(object), registerAnimation: update => galleryAnimations.push(update),
+        reduceMotion: () => reduceMotion.matches, touch, onOpen: openNewsletter });
+      newsletterHints.push({ object: sculpture, hint: touch
+        ? "Tap a page to turn it · Tap the frame to open the reader"
+        : "Click a page to turn it · E opens the reader" });
+      newsletterPlaque({ title: issue.title, author: issue.author, newsletterId: issue.id }, sculpture, 2.55, .96);
+      markFixture(galleryFixtures, x, z, 3.25, 2.75);
+      return sculpture;
+    };
+    const newsletterRack = (issues, x, z) => {
+      const rack = createNewsletterRack({ THREE, parent: roomGroup, issues, x, z,
+        queueTexture: queueExhibitTexture, registerTarget: object => {
+          targets.push(object);
+          newsletterHints.push({ object, hint: touch ? "Tap a book cover to read" : "Click a book cover or aim and press E to read" });
+          object.userData.interaction.prompt = touch ? `Tap · ${object.userData.interaction.title}`
+            : `Click or E · ${object.userData.interaction.title}`;
+        }, onOpen: openNewsletter });
+      markFixture(galleryFixtures, x, z - .90, 10.8, 2.6);
+      return rack;
+    };
     room.furnish({
       room, look, hero: room.items[0], depth, width, walnut, THREE, roomGroup,
       floorMat, galleryBench, displayTable, box, woodBookshelf,
-      brassReadingLamp, horizontalExhibit, placeReadingBooks, cylinder,
-      sphere: furnitureSphere, cone: furnitureCone, furnitureText, furnitureShape, readingLight,
+      brassReadingLamp, horizontalExhibit, posterBoard, placeReadingBooks, cylinder, torus, label, sungkaDisplay, chessDisplay,
+      // Existing rooms use (radius, color, parent); Hann's furniture uses coordinates.
+      sphere: (...args) => args.length >= 5 ? furnitureSphere(...args) : sphere(...args),
+      cone: furnitureCone, furnitureText, furnitureShape, readingLight, newsletterDisplay, newsletterRack,
+      weatherStationShelf: (x, z) => makeWeatherStationShelf(x, z, look),
+      sunshineRecorder: (x, z) => makeSunshineRecorder(x, z),
+      satellitePedestal: (x, z) => makeSatellitePedestal(x, z),
       markFixture: (...args) => markFixture(galleryFixtures, ...args),
+    });
+  }
+
+  function makeWeatherStationShelf(x, z, look) {
+    const shelf = new THREE.Group();
+    shelf.position.set(x, .22, z);
+    shelf.scale.setScalar(1.10);
+    roomGroup.add(shelf);
+    markFixture(galleryFixtures, x, z, 2.12, .88);
+
+    box(1.48, 2.12, .10, 0, 1.37, .36, look.panel, shelf);
+    for (const y of [.67, 1.34, 2.01]) {
+      box(1.58, .075, .66, 0, y, 0, walnut, shelf);
+      box(1.58, .09, .055, 0, y + .02, -.31, look.trim, shelf);
+    }
+    const shelfLabel = (text, px, py, w = .52) => {
+      const plaque = label(text, w, .085, shelf, 30);
+      plaque.position.set(px, py, -.338);
+      plaque.rotation.y = Math.PI;
+    };
+
+    const tube = cylinder(.035, .035, .48, 0xe5e8df, shelf);
+    tube.position.set(-.43, .98, -.12);
+    const mercury = cylinder(.012, .012, .29, 0xb8524b, shelf);
+    mercury.position.set(-.47, .89, -.12);
+    const bulb = cylinder(.05, .05, .075, 0xb8524b, shelf);
+    bulb.position.set(-.43, .75, -.12);
+    shelfLabel("THERMOMETER", -.43, .69);
+
+    const thermographBase = box(.38, .075, .30, .22, .74, -.10, 0x6b5944, shelf);
+    thermographBase.material.emissive.set(0x17120d);
+    const drum = cylinder(.125, .125, .24, 0xe5e8df, shelf);
+    drum.position.set(.22, .96, -.12);
+    drum.rotation.x = Math.PI / 2;
+    const chartFace = addMesh(new THREE.TorusGeometry(.09, .006, 6, 24), 0xb8524b, shelf, true);
+    chartFace.position.set(.22, .96, -.245);
+    const stylus = box(.18, .018, .018, .30, .88, -.27, 0xb89856, shelf);
+    stylus.rotation.z = -.18;
+    const stylusTip = cylinder(.018, .018, .045, 0x273341, shelf);
+    stylusTip.position.set(.38, .87, -.27);
+    shelfLabel("THERMOGRAPH", .28, .69);
+
+    const dial = cylinder(.22, .22, .055, 0xc6a968, shelf);
+    dial.position.set(.28, 1.68, .28);
+    dial.rotation.x = -Math.PI / 2;
+    shelfLabel("BAROMETER", .31, 1.36);
+    const dialCenter = cylinder(.035, .035, .062, 0x273341, shelf);
+    dialCenter.position.set(.28, 1.68, .245);
+    dialCenter.rotation.x = -Math.PI / 2;
+    box(.15, .014, .018, .28, 1.72, .22, 0x273341, shelf);
+
+    const vaneMast = cylinder(.022, .022, .30, 0xb89856, shelf);
+    vaneMast.position.set(-.20, 1.54, -.12);
+    const vaneArrow = box(.40, .035, .055, -.20, 1.72, -.12, 0xb89856, shelf);
+    vaneArrow.rotation.y = -.18;
+    box(.12, .15, .045, -.37, 1.73, -.12, look.trim, shelf);
+    shelfLabel("WIND VANE", -.31, 1.36);
+
+    const anemometerMast = cylinder(.023, .023, .43, 0xb89856, shelf);
+    anemometerMast.position.set(-.19, 2.27, -.12);
+    for (let i = 0; i < 3; i++) {
+      const angle = i * Math.PI * 2 / 3;
+      const arm = box(.20, .025, .025, -.19, 2.50, -.08, 0xb89856, shelf);
+      arm.rotation.y = angle;
+      const cup = cylinder(.065, .045, .075, 0xe5e8df, shelf);
+      cup.position.set(-.19 + Math.cos(angle) * .16, 2.50, -.08 + Math.sin(angle) * .16);
+    }
+    shelfLabel("ANEMOMETER", -.18, 2.03);
+  }
+
+  function makeBookPedestal(x, z) {
+    markFixture(galleryFixtures, x, z, 1.12, .92);
+    const book = (w, d, y, cover) => {
+      box(w, .13, d, x, y, z, cover);
+      box(w - .08, .055, d - .08, x, y + .012, z, 0xe7dcc2);
+      box(w, .018, d, x, y + .068, z, cover);
+    };
+    book(1.02, .68, .075, 0x7b4039);
+    book(.90, .62, .235, 0x52614e);
+    book(.98, .65, .395, 0x4a5368);
+    book(.82, .58, .555, 0x8d6845);
+    book(.94, .62, .715, 0x43526a);
+    book(.78, .54, .875, 0x7b4039);
+  }
+
+  function makeSunshineRecorder(x, z) {
+    makeBookPedestal(x, z);
+
+    cylinder(.035, .05, .22, 0xb89856).position.set(x, 1.04, z);
+    const cradle = addMesh(new THREE.TorusGeometry(.23, .018, 8, 28), 0xb89856, roomGroup, true);
+    cradle.position.set(x, 1.33, z);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(.18, 18, 14),
+      new THREE.MeshPhysicalMaterial({ color: 0xc9e8f1, emissive: 0x8dc8e8, emissiveIntensity: .48,
+        transparent: true, opacity: .68, roughness: .08, metalness: 0 }));
+    orb.position.set(x, 1.34, z);
+    roomGroup.add(orb);
+    const recorderGlow = new THREE.PointLight(0xc9e8ff, .32, 2.2, 2);
+    recorderGlow.position.set(x, 1.34, z);
+    roomGroup.add(recorderGlow);
+
+    const cardHolder = box(.34, .035, .22, x, 1.08, z - .26, 0xc6a968);
+    cardHolder.rotation.x = -.12;
+  }
+
+  function makeSatellitePedestal(x, z) {
+    makeBookPedestal(x, z);
+    const satellite = new THREE.Group();
+    satellite.position.set(x, 1.18, z);
+    roomGroup.add(satellite);
+    const satelliteBody = box(.46, .32, .42, 0, 0, 0, 0xc6a968, satellite);
+    satelliteBody.rotation.y = -.16;
+    satelliteBody.material.emissive.set(0x765c2e);
+    satelliteBody.material.emissiveIntensity = .22;
+    const satelliteGlow = new THREE.PointLight(0xb9dfff, .34, 2.8, 2);
+    satellite.add(satelliteGlow);
+    for (const side of [-1, 1]) {
+      box(.26, .06, .12, side * .34, 0, 0, 0xb89856, satellite);
+      const solarPanel = box(.72, .38, .09, side * .70, 0, 0, 0x315f86, satellite);
+      solarPanel.material.emissive.set(0x397ca8);
+      solarPanel.material.emissiveIntensity = .18;
+      for (let line = -1; line <= 1; line++) {
+        box(.72, .014, .014, side * .70, line * .095, 0, 0x91b4c6, satellite);
+      }
+    }
+    const antenna = cylinder(.02, .02, .36, 0xe5e8df, satellite);
+    antenna.position.set(.25, .22, 0);
+    antenna.rotation.z = -.72;
+    const anchor = satellite.getWorldPosition(new THREE.Vector3());
+    galleryAnimations.push((time) => {
+      if (!inView(anchor.x, anchor.y, anchor.z, 2)) return;
+      satellite.position.set(x + Math.cos(time * .7) * .10,
+        1.18 + Math.sin(time * 1.25) * .045, z + Math.sin(time * .7) * .08);
+      satellite.rotation.y = Math.sin(time * .55) * .28;
+      satellite.rotation.z = Math.sin(time * .8) * .08;
     });
   }
 
@@ -1281,6 +1679,33 @@ function createGallery(THREE) {
     shade.position.set(0, .085, .12);
     const bulb = addMesh(new THREE.SphereGeometry(.065, 10, 8), 0xffdf9c, mount, true);
     bulb.position.set(0, -.035, .16);
+  function freestandingPhotoPanel(frontItems, backItems, z, look) {
+    const panel = new THREE.Group();
+    panel.position.set(0, 0, z);
+    roomGroup.add(panel);
+
+    box(3.45, 3.42, .09, 0, 1.94, 0, look.wall, panel);
+    for (const x of [-1.70, 1.70]) box(.055, 3.42, .11, x, 1.94, 0, look.trim, panel);
+    for (const x of [-1.48, 1.48]) {
+      box(.075, .48, .11, x, .24, 0, look.trim, panel);
+      box(.32, .085, .78, x, .045, 0, walnut, panel);
+    }
+    markFixture(galleryFixtures, 0, z, 3.55, .84);
+
+    for (const [faceItems, side] of [[frontItems, 1], [backItems, -1]]) {
+      faceItems.forEach((item, slot) => {
+        const stacked = faceItems.length > 1;
+        const artworkY = stacked ? (slot ? 1.35 : 3.0) : 2.04;
+        const artworkHeight = stacked ? .58 : 1.60;
+        const mount = new THREE.Group();
+        mount.position.set(0, artworkY, side * .081);
+        mount.rotation.y = side < 0 ? Math.PI : 0;
+        panel.add(mount);
+        frameExhibit(item, mount, 2.50, artworkHeight, look.trim, stacked ? .06 : .19);
+        pictureWash(mount, 2.50, artworkHeight, look.beam, true);
+
+      });
+    }
   }
 
   function editorialDetails(hero, z, look) {
@@ -1296,9 +1721,95 @@ function createGallery(THREE) {
     }
   }
 
+  function photographyEntrancePlaque(room) {
+    const description = document.createElement("canvas");
+    description.width = 900;
+    description.height = 600;
+    const pen = description.getContext("2d");
+    pen.fillStyle = "#212722";
+    pen.fillRect(0, 0, description.width, description.height);
+    pen.strokeStyle = "#b89856";
+    pen.lineWidth = 5;
+    pen.strokeRect(10, 10, description.width - 20, description.height - 20);
+    pen.textBaseline = "top";
+    pen.fillStyle = "#f5e7c8";
+    pen.font = "bold 42px Georgia";
+    pen.fillText(room.descriptionTitle ?? room.name, 38, 30);
+    pen.fillStyle = "#e5dece";
+    pen.font = "22px system-ui";
+    let top = 104;
+    for (const paragraph of room.description.split(/\n\s*\n/)) {
+      let line = "";
+      for (const word of paragraph.split(/\s+/)) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (line && pen.measureText(candidate).width > 820) {
+          pen.fillText(line, 38, top);
+          top += 32;
+          line = word;
+        } else {
+          line = candidate;
+        }
+      }
+      if (line) pen.fillText(line, 38, top);
+      top += 44;
+    }
+    const sign = addMesh(new THREE.PlaneGeometry(2.0, 1.34), 0xffffff, roomGroup);
+    const descriptionTexture = new THREE.CanvasTexture(description);
+    descriptionTexture.colorSpace = THREE.SRGBColorSpace;
+    sign.material.map = descriptionTexture;
+    sign.material.color.set(0xffffff);
+    sign.material.needsUpdate = true;
+    sign.position.set(-3.9, 1.67, -.16);
+    sign.rotation.y = Math.PI;
+
+    const instrumentHeader = label("Meteorological Instruments", 1.74, .28, roomGroup, 32);
+    instrumentHeader.position.set(3.9, 3.48, -.16);
+    instrumentHeader.rotation.y = Math.PI;
+  }
+
+  function photographyTelescope(x, z) {
+    markFixture(galleryFixtures, x, z, .92, .82);
+    const brass = 0xb89856;
+    const feet = [
+      [-.48, .09, .30], [.48, .09, .30], [0, .09, -.48],
+    ];
+    const pivot = new THREE.Vector3(x, 1.43, z);
+    for (const [dx, y, dz] of feet) {
+      const foot = new THREE.Vector3(x + dx, y, z + dz);
+      const span = new THREE.Vector3().subVectors(pivot, foot);
+      const leg = cylinder(.025, .038, span.length(), 0x44372c);
+      leg.position.copy(foot).add(pivot).multiplyScalar(.5);
+      leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), span.normalize());
+    }
+    cylinder(.12, .14, .20, brass).position.set(x, 1.43, z);
+
+    const scope = new THREE.Group();
+    scope.position.set(x, 1.79, z - .18);
+    scope.rotation.x = -1.05;
+    roomGroup.add(scope);
+    const tube = cylinder(.105, .135, .88, 0x33475a, scope);
+    tube.position.y = .02;
+    const frontRim = cylinder(.16, .16, .07, brass, scope);
+    frontRim.position.y = .44;
+    const objective = cylinder(.125, .125, .016, 0x9bc8d8, scope);
+    objective.position.y = .485;
+    const eyepiece = cylinder(.065, .075, .20, brass, scope);
+    eyepiece.position.y = -.52;
+    const finder = cylinder(.025, .035, .38, brass, scope);
+    finder.position.set(.18, .08, 0);
+    finder.rotation.z = -.18;
+    const finderLens = cylinder(.035, .035, .015, 0x9bc8d8, scope);
+    finderLens.position.set(.18, -.12, 0);
+    box(.34, .045, .24, x, 1.37, z, 0x44372c);
+  }
+
   function displayGallery(wing, room, look) {
     const items = room.items;
-    const hero = items[0];
+    const requestedPanelItems = items.filter(item => item.display === "panel");
+    const panelItems = wing.layout === "photo" ? requestedPanelItems.slice(0, 8) : [];
+    const wallItems = items.filter(item => item.display !== "panel")
+      .concat(requestedPanelItems.slice(8));
+    const hero = wallItems[0];
     const z = -depth;
     const back = displayMount(0, 2.44, z + .28, 0);
     box(width, height, .22, 0, height / 2, z, look.wall);
@@ -1307,10 +1818,37 @@ function createGallery(THREE) {
       box(.084, 4.18, .057, side * 3.41, 2.24, z + .212, look.trim);
       box(.72, 3.70, .055, side * 4.17, 2.10, z + .152, look.panel);
     }
-    const name = label(room.name, 4.54, .402, roomGroup, 54);
+    const name = label(room.name, 4.54, .402, roomGroup, 54, true);
     name.position.set(0, 4.42, z + .25);
     makeGalleryFurniture(wing, room, look);
-    if (!hero) return;
+    if (room.id === "reading-room") {
+      name.position.y = 5.02;
+      performanceTV = createPerformanceTV({ THREE, parent: roomGroup, z: z + .40,
+        document, dialog: byId("performance-tv"), registerTarget: object => targets.push(object),
+        onOpen: releaseMovement, source: room.performanceVideo });
+      items.forEach((item, index) => {
+        const itemZ = -4.4 - index * 4.85;
+        const mount = displayMount(width / 2 - .30, 2.65, itemZ, -Math.PI / 2);
+        frameExhibit(item, mount, 3.15, 2.30, look.trim);
+        addWingViewpoint(wing, item, width / 2 - 1.45, itemZ, 0);
+      });
+      return;
+    }
+    if (room.id === "newsletter") {
+      name.position.y = 4.98;
+      const welcomeSign = label("TEN STORIES, OPEN TO EXPLORE", 7.6, .5, roomGroup, 43);
+      welcomeSign.position.set(0, 4.50, z + .29);
+      const librarySign = label("The full collection · 24 issues to read & flip", 7.2, .36, roomGroup, 35);
+      librarySign.position.set(0, 4.05, z + .29);
+      return;
+    }
+    if (wing.layout === "photo" && room.description) {
+      photographyEntrancePlaque(room);
+      planter(-2.08, -.48);
+      planter(2.45, -.60);
+      photographyTelescope(-(width / 2 - 1.1), -1.17);
+    }
+    if (!hero && !panelItems.length) return;
 
     if (room.id === "rs-maps") {
       const boardColor = 0x936d4d;
@@ -1355,11 +1893,32 @@ function createGallery(THREE) {
     if (wing.layout === "spotlight") editorialDetails(hero, z, look);
 
     const boardCount = wing.layout === "poster" ? Math.min(3, items.length - 1) : 0;
+    if (hero) {
+      if (wing.layout === "spotlight") back.position.y = 2.82;
+      frameExhibit(hero, back, poster ? 6.20 : 5.56, poster ? 2.89 : 2.50, look.trim);
+      if (room.id !== "artworks") addWingViewpoint(wing, hero, 0, -depth + 1.45, wing.side * Math.PI / 2);
+      box(poster ? 2.60 : 1.77, .055, .13, 0, 1.56, .012, look.beam, back, false);
+      pictureWash(back, 6.2, 3.86, look.beam);
+      if (wing.layout === "spotlight") editorialDetails(hero, z, look);
+    }
+
+    if (wing.layout === "photo" && panelItems.length) {
+      const panelFaces = [[[], []], [[], []]];
+      panelItems.forEach((item, index) => {
+        const face = index % 4;
+        panelFaces[Math.floor(face / 2)][face % 2][Math.floor(index / 4)] = item;
+      });
+      for (let i = 0; i < 2; i++) {
+        freestandingPhotoPanel(panelFaces[i][0], panelFaces[i][1], i ? -12.0 : -6.2, look);
+      }
+    }
+
+    const boardCount = wing.layout === "poster" ? Math.min(3, wallItems.length - 1) : 0;
     for (let i = 0; i < boardCount; i++) {
       const boardX = i % 2 ? -2.10 : 2.10;
       const boardZ = -5.65 - 3.62 * i;
-      posterBoard(items[i+1], boardX, boardZ);
-      addWingViewpoint(wing, items[i+1], boardX, boardZ + 1.22, wing.side * Math.PI / 2);
+      posterBoard(wallItems[i+1], boardX, boardZ);
+      addWingViewpoint(wing, wallItems[i+1], boardX, boardZ + 1.22, wing.side * Math.PI / 2);
     }
     const sideItems = items.slice(1 + boardCount);
     if (room.id === "artworks") {
@@ -1384,6 +1943,19 @@ function createGallery(THREE) {
         wallExhibit(wing, item, side, -3.78 - lane * look.spacing, wing.layout, i, look);
       });
     }
+    const sideItems = wallItems.slice(1 + boardCount);
+    const groupedPlots = wing.layout === "plots";
+    const remainingWallItems = sideItems.slice(Math.min(room.freestandingCount || 0, sideItems.length));
+    const pairSpan = Math.ceil(remainingWallItems.length / 2);
+    remainingWallItems.forEach((item, i) => {
+      const spreadFreedWall = Boolean(room.freestandingCount) && remainingWallItems.length > 1;
+      const lane = spreadFreedWall
+        ? i / (remainingWallItems.length - 1) * (depth - 7.4)
+        : item.wall === "right" ? i : groupedPlots ? i % pairSpan : Math.floor(i / 2);
+      const side = (item.wall === "right" || (groupedPlots ? i >= pairSpan : i % 2)) ? 1 : -1;
+      const z = spreadFreedWall ? -3.7 - lane : -3.78 - lane * look.spacing;
+      wallExhibit(wing, item, side, z, wing.layout, i, look);
+    });
   }
 
   function buildWing(wing) {
@@ -1403,9 +1975,9 @@ function createGallery(THREE) {
     targets = wing.targets;
     textureQueue = wing.textureQueue;
     furnishRoom(room, look);
-    box(1.35, .88, .12, 2.55, 1.52, .20, walnut, roomGroup);
-    const description = label("Lorem Ipsum Dolar", 1.20, .64, roomGroup, 31);
-    description.position.set(2.55, 1.52, .272);
+    box(1.78, .92, .12, 2.80, 1.52, .20, walnut, roomGroup);
+    const description = label(room.name, 1.65, .76, roomGroup, 57, false, room.entranceDescription);
+    description.position.set(2.80, 1.52, .272);
     const returnSign = label(floor ? "Second Floor" : "Grand Lobby", 2.61, .33, roomGroup, 43);
     returnSign.position.set(0, 3.78, -.23);
     returnSign.rotation.y = Math.PI;
@@ -1429,9 +2001,39 @@ function createGallery(THREE) {
     });
   }
 
-  function activateWing(wing) {
+  const texturePosition = new THREE.Vector3();
+  let tourTextureWing;
+
+  function streamWingTextures(now) {
+    if (pendingExhibitTextures >= (lowGraphics.checked ? 1 : 2) || now < nextTextureStart) return;
+    const player = camera.position;
+    const activeWing = wings[currentRoom];
+    let wing = activeWing?.textureQueue.length ? activeWing : undefined;
+    if (!wing) {
+      // The doorway is at the wing origin. Look ahead only on the visitor's floor.
+      let closestDoor = 7 ** 2;
+      for (const candidate of wings) {
+        if (!candidate.textureQueue.length || Math.abs(player.y - (candidate.floor * upperY + 1.67)) > 2.2) continue;
+        const distance = (player.x - candidate.side * hallX) ** 2 + (player.z - candidate.z) ** 2;
+        if (distance >= closestDoor) continue;
+        closestDoor = distance;
+        wing = candidate;
+      }
+      wing ??= tourTextureWing?.textureQueue.length ? tourTextureWing : undefined;
+    }
     if (!wing) return;
-    while (wing.textureQueue.length) wing.textureQueue.shift()();
+    let nearest = 0;
+    let distance = Infinity;
+    wing.textureQueue.forEach(({ mesh }, index) => {
+      const candidate = player.distanceToSquared(mesh.getWorldPosition(texturePosition));
+      if (candidate < distance) {
+        nearest = index;
+        distance = candidate;
+      }
+    });
+    const [entry] = wing.textureQueue.splice(nearest, 1);
+    nextTextureStart = now + 100;
+    loadExhibitTexture(entry);
   }
 
   function randomStream(seed) {
@@ -1728,6 +2330,7 @@ function createGallery(THREE) {
     cylinder(.239, .246, .072, iron, post).position.y = 3.417;
     cylinder(.103, .255, .177, iron, post).position.y = 3.526;
     addMesh(new THREE.SphereGeometry(.071, 9, 6), trim, post, true).position.y = 3.65;
+    staticBatchMeshes.push(...post.children.filter(mesh => mesh !== glass));
     glow(post, 0xffb764, 0, 3.26, 0, 2.20, .31);
 
     const pool = addMesh(new THREE.PlaneGeometry(6.1, 6.1), 0xffffff, parent);
@@ -1883,7 +2486,7 @@ function createGallery(THREE) {
     rosette.position.set(0, 8.28, hallZ + 5.09);
     const badge = addMesh(new THREE.CircleGeometry(.43, 24), 0x526151, parent, true);
     badge.position.set(0, 8.28, hallZ + 5.08);
-    const porticoSign = label(title, 7.18, .68, parent, 65);
+    const porticoSign = label(title, 7.18, .94, parent, 43, true, subtitle);
     porticoSign.position.set(0, 7.16, hallZ + 5.10);
   }
 
@@ -1946,6 +2549,7 @@ function createGallery(THREE) {
     const trunk = cylinder(.13, .29, palm ? 5.1 : 3.6, 0x695942, group);
     trunk.position.y = palm ? 2.54 : 1.8;
     trunk.castShadow = true;
+    staticBatchMeshes.push(trunk);
     if (palm) {
       for (let i = 0; i < 8; i++) {
         const a = i * Math.PI / 4;
@@ -1966,6 +2570,7 @@ function createGallery(THREE) {
         crown.scale.set(1.51 + .41 * rng(), 1.09 + .49 * rng(), 1.43 + .45 * rng());
         crown.rotation.set(rng(), rng() * 4, rng());
         crown.castShadow = i % 3 === 0;
+        staticBatchMeshes.push(crown);
       }
     }
     parkBlocks.push({ x, z, rx: .50 * scale, rz: .50 * scale });
@@ -2355,11 +2960,18 @@ function createGallery(THREE) {
     paving(garden, "plaza", 8.4, 32, 0, -.018, -31.0, 3.7);
     paving(garden, "plaza", 34, 6.15, 0, -.023, -23.1, 3.25);
     paving(garden, "plaza", 35, 6.6, 0, -.023, -41.1, 3.25);
+    const { x: sculptureX, z: sculptureZ } = sculptureLocation;
+    paving(garden, "marble", 17.4, 7.8, sculptureX, -.015, sculptureZ + 2.0, 2.5);
+    const sculptureWidth = addGardenSculpture(THREE, garden);
+    parkBlocks.push({ x: sculptureX, z: sculptureZ, rx: sculptureWidth / 2 + .28, rz: 1.48 });
+    for (const offset of [-4.8, 0, 4.8]) {
+      lightMarker(garden, sculptureX + offset, 1.35, sculptureZ + 1.6, 7.4, 21, 0xffdcad);
+    }
     for (const side of [-1, 1]) {
       paving(garden, "plaza", 4.0, 22.4, side * 12, -.022, -32.2, 3.4);
       paving(garden, "marble", 3.8, 10.9, side * 5.7, -.009, -19.9, 2.1);
       gardenBed(garden, side * 10.7, 29.2, 9.1);
-      gardenBed(garden, side * 21.0, -34.2, 11.5);
+      gardenBed(garden, side * 21.0, side < 0 ? -27.5 : -34.2, 11.5);
       gardenBed(garden, side * 19.4, 34.8, 7.8);
       gardenBench(garden, side * 7.72, 26.0, -side * Math.PI / 2, true);
       gardenBench(garden, side * 12.24, -34.4, -side * Math.PI / 2, true);
@@ -2370,7 +2982,8 @@ function createGallery(THREE) {
         [16.8, -19.8, 1.02, false], [23.2, -27.7, 1.28, false], [20.9, -44.1, 1.16, true],
         [13.8, -46.0, 1.09, false], [23.6, -48.7, 1.37, false],
       ]) {
-        gardenTree(garden, side * x, z, size, palm);
+        const nearExhibits = side < 0 && (z === -44.1 || z === -46.0);
+        gardenTree(garden, side * x, nearExhibits ? z - 4.2 : z, size, palm);
       }
       for (const z of [23.4, 30.4, 37.6, 44.8]) placeBollard(garden, side * 4.65, z);
       for (const z of [-19.6, -25.2, -36.5, -43.6]) placeBollard(garden, side * 8.3, z);
@@ -2431,6 +3044,7 @@ function createGallery(THREE) {
     ], 3);
 
     terraceCampus(garden);
+    buildGardenExhibits(garden);
     buildGardenStair(garden);
     buildFestival(garden);
     settleGarden(garden,glowStart);
@@ -2530,10 +3144,11 @@ function createGallery(THREE) {
   }
 
   function animatePark(dt) {
-    if (!reduceMotion.matches) worldTime += dt;
     animateAnimals(dt);
     parolTime += dt;
     for (const { group, baseX, baseY, baseZ, phase, rate, heading, reach } of lanterns) {
+      group.visible = inView(baseX, baseY, baseZ, reach + 3);
+      if (!group.visible) continue;
       const drift = parolTime * rate + phase;
       const along = Math.sin(drift) * reach;
       const across = Math.sin(drift * .67 + heading) * reach * .25;
@@ -2551,8 +3166,8 @@ function createGallery(THREE) {
     }
     if (water) water.material.uniforms.time.value = worldTime;
     for (const { x, z, jet, drops } of poolRings) {
-      jet.visible = fountainOn;
-      if (!fountainOn) continue;
+      jet.visible = fountainOn && inView(x, jet.position.y + 1.4, z, 2.5);
+      if (!jet.visible) continue;
       const positions = jet.geometry.attributes.position;
       drops.forEach(({ angle, phase, radius }, i) => {
         const t = (worldTime * .72 + phase) % 1;
@@ -2706,9 +3321,13 @@ function createGallery(THREE) {
       paving(parent, "plaza", 5.65, 65, sx, -.019, 0, 3.5);
       paving(parent, "plaza", 29.2, 5.6, side * 35.25, -.013, 25.1, 3.5);
       paving(parent, "plaza", 33.8, 5.35, side * 35.1, -.013, -24.6, 3.5);
-      walkwayStructure(parent, sx, -.2, 24.8);
+      for (const segment of exteriorWalkSegments(wings, { side, x: sx, centerZ: -.2,
+        length: 24.8, roomWidth: width, hallX })) {
+        walkwayStructure(parent, sx, segment.centerZ, segment.length);
+      }
       for (const z of [-41, -30, 30, 41]) {
-        gardenTree(parent, side * 33.5, z, 1.06 + (z < 0 ? .11 : 0), z > 0);
+        const treeZ = side < 0 && z === -30 ? -36 : z;
+        gardenTree(parent, side * 33.5, treeZ, 1.06 + (z < 0 ? .11 : 0), z > 0);
         gardenTree(parent, side * 46.2, z + 4.7, 1.30, false);
       }
       for (const z of [-32,-19, 1, 18, 31]) placeBollard(parent, side * 44.8, z);
@@ -2733,7 +3352,7 @@ function createGallery(THREE) {
     marker(parent, -32.3, 31.48, 0, "Sculpture Court",
       "The bronze form traces three paths around an open center. Follow the covered walk to reach the rear garden.");
     paving(parent, "plaza", 4.0, 10.2, -14.8, .012, -49.0, 1.7);
-    walkwayStructure(parent, -22.3, -37.9, 9.8);
+    walkwayStructure(parent, -22.3, -28.2, 8.8);
     for (let i = 0; i < 3; i++) {
       const z = -27.1 + i * .56;
       box(4.0, .10, .42, 0, -.036, z, outdoorStone, parent);
@@ -2874,7 +3493,7 @@ function createGallery(THREE) {
     docent.onWaypoint = (index) => {
       if (index === 9) {
         const mapWing = wings.find(wing => rooms[wing.index].name === "RS Maps");
-        activateWing(mapWing);
+        tourTextureWing = mapWing;
         byId("tour-status").textContent = "Tour · Explore the exhibits in RS Maps.";
       }
       if (index === 11) {
@@ -2893,7 +3512,7 @@ function createGallery(THREE) {
     roomGroup = parent;
     visitors = gardenVisitors;
     for (const route of [
-      [{x:-32,z:36,pause:2},{x:-36.3,z:29.2,pause:5},{x:-42.4,z:25.7,pause:.2},{x:-42.4,z:7.5,pause:3}],
+      [{x:-32,z:36,pause:2},{x:-36.3,z:29.2,pause:5},{x:-42.4,z:25.7,pause:.2},{x:-42.4,z:15.2,pause:3}],
       [{x:27.2,z:-24.9,pause:.3},{x:39,z:-24.9,pause:2},{x:42.25,z:-17.0,pause:.4},{x:42.25,z:5.6,pause:2}],
       [{x:1.8,z:53.7,pause:1},{x:1.8,z:39.3,pause:.4},{x:2.0,z:19.25,pause:7},{x:2.9,z:34.6,pause:.4}],
       [{x:12.2,z:-40.6,pause:1},{x:16.8,z:-40.5,pause:1},{x:16.58,z:-37.7,pause:9},{x:16.42,z:-34.1,pause:5}],
@@ -2905,16 +3524,14 @@ function createGallery(THREE) {
     });
   }
 
-  function buildWeatherStation(parent) {
-    const x = 18.08, z = -32.56;
+  function buildInstrumentModels(parent) {
     const instruments = new THREE.Group();
-    instruments.position.set(x, groundLevel(x, z), z);
     parent.add(instruments);
 
     // Cup anemometer, rain gauge, and a louvered temperature and humidity shelter.
     cylinder(.25, .33, .16, darkStone, instruments).position.y = .08;
     cylinder(.045, .073, 2.35, 0xb6c6c5, instruments).position.y = 1.26;
-    windCups = new THREE.Group();
+    const windCups = new THREE.Group();
     windCups.position.y = 2.48;
     instruments.add(windCups);
     for (let i = 0; i < 3; i++) {
@@ -2937,6 +3554,76 @@ function createGallery(THREE) {
     box(.88, .07, .63, .24, 1.50, -.66, 0xb5ceca, instruments);
     shelter.castShadow = true;
     box(1.22, .045, 1.44, .29, .027, -.15, 0xa8b6af, instruments);
+    return { group: instruments, windCups };
+  }
+
+  function buildBalloonModel(parent) {
+    const balloon = new THREE.Group();
+    parent.add(balloon);
+    const envelope = addMesh(new THREE.SphereGeometry(.63, 18, 14), 0xf0e7d4, balloon, true);
+    envelope.scale.y = 1.26;
+    cylinder(.018, .018, .78, 0xc7a478, balloon).position.y = -1.14;
+    box(.31, .25, .23, 0, -1.62, 0, 0xde824c, balloon);
+    box(.32, .038, .24, 0, -1.62, .124, 0xf4d3a2, balloon);
+    return balloon;
+  }
+
+  function buildGardenExhibits(parent) {
+    const { creditsX, instrumentsX, z } = exhibitWall;
+    paving(parent, "plaza", 3.4, 10.8, gardenExhibits.x, -.020, z + 6.1, 2.4);
+    paving(parent, "plaza", 21, 2.6, gardenExhibits.x, -.019, z + 3.7, 2.4);
+    const makeStand = (x, width) => {
+      const stand = new THREE.Group();
+      stand.position.set(x, 0, z);
+      parent.add(stand);
+      paving(parent, "marble", width + 1.9, 3.45, x, -.016, z + 1.4, 2.2);
+      box(width, .18, 1.55, 0, .09, 0, darkStone, stand);
+      parkBlocks.push({ x, z, rx: width / 2 + .3, rz: 1.04 });
+      lightMarker(parent, x, 2.2, z + 1.75, 7, 17);
+      return stand;
+    };
+    const wall = makeStand(creditsX, 9.4);
+    for (const x of [-4.25, 4.25]) box(.17, 2.7, .20, x, 1.45, 0, brass, wall);
+    box(9.06, 4.31, .14, 0, 2.56, 0, 0x253a3c, wall);
+    const canvas = document.createElement("canvas");
+    paintCreditWall(canvas);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const panel = addMesh(new THREE.PlaneGeometry(8.9, 4.172), 0xffffff, wall);
+    panel.position.set(0, 2.56, .078);
+    panel.material.map = texture;
+    panel.material.toneMapped = false;
+    interactiveObject(wall, panel, "Read credits", () => {
+      releaseMovement();
+      byId("garden-credits").showModal();
+    });
+
+    const showcase = makeStand(instrumentsX, 6.55);
+    box(6.2, .46, 1.28, 0, .40, 0, carvedWood, showcase);
+    box(6.3, .09, 1.4, 0, .67, 0, brass, showcase);
+    const { group } = buildInstrumentModels(showcase);
+    group.position.set(-1.75, .73, -.15);
+    group.scale.setScalar(1.28);
+    const balloon = buildBalloonModel(showcase);
+    balloon.position.set(1.69, 3.48, -.02);
+    balloon.scale.setScalar(1.13);
+    cylinder(.012, .012, .84, brass, showcase).position.set(1.69, 1.15, -.02);
+    const sign = label("Meteorology Showcase", 5.65, .49, showcase, 51, true);
+    sign.position.set(0, .94, .74);
+    const target = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.9, .55),
+      new THREE.MeshBasicMaterial({ visible: false }));
+    target.position.set(0, 2.30, .47);
+    interactiveObject(showcase, target, "Explore meteorology instruments", () => {
+      releaseMovement();
+      byId("garden-instruments").showModal();
+    });
+  }
+
+  function buildWeatherStation(parent) {
+    const x = 18.08, z = -32.56;
+    const models = buildInstrumentModels(parent);
+    models.group.position.set(x, groundLevel(x, z), z);
+    windCups = models.windCups;
     parkBlocks.push({ x: x + .26, z, rx: .76, rz: 1.03 });
 
     const launchRing = addMesh(new THREE.RingGeometry(.49, .56, 24), 0xf0ddac, parent);
@@ -2945,14 +3632,8 @@ function createGallery(THREE) {
       weatherLaunch.z);
     launchRing.userData.keepElevation = true;
 
-    weatherBalloon = new THREE.Group();
-    parent.add(weatherBalloon);
+    weatherBalloon = buildBalloonModel(parent);
     weatherBalloon.visible = false;
-    const envelope = addMesh(new THREE.SphereGeometry(.63, 18, 14), 0xf0e7d4, weatherBalloon, true);
-    envelope.scale.y = 1.26;
-    cylinder(.058, .037, .78, 0xc7a478, weatherBalloon).position.y = -1.14;
-    box(.31, .25, .23, 0, -1.62, 0, 0xde824c, weatherBalloon);
-    box(.32, .038, .24, 0, -1.62, .005, 0xf4d3a2, weatherBalloon);
 
     radarConsole = buildRadarConsole(parent);
 
@@ -3367,8 +4048,9 @@ function createGallery(THREE) {
   }
 
   function animateFestival(dt) {
-    animateVisitors(dt, festivalCrowd, true);
-    if (!reduceMotion.matches) {
+    const festivalVisible = inView(0, 2.5, 33, 34);
+    if (festivalVisible) animateVisitors(dt, festivalCrowd, true);
+    if (festivalVisible && !reduceMotion.matches) {
       for(const actor of festivalCrowd) {
         if(actor.balloon) {
           actor.balloon.rotation.z=.10*Math.sin(worldTime*4+actor.phase);
@@ -3426,7 +4108,7 @@ function createGallery(THREE) {
   function playLine(key,name,explicit=false) {
     if(!entered || !dialogueLines[key]) return;
     const now=performance.now();
-    if(!explicit && now<captionUntil) return;
+    if(!explicit && (activeVoice || now<captionUntil)) return;
     if(activeVoice) activeVoice.pause();
     activeVoice=undefined;
     const revision=++captionRevision;
@@ -3441,6 +4123,10 @@ function createGallery(THREE) {
       const voice=new Audio(`./audio/${key}.mp3`);
       voice.volume=explicit ? .73 : .54;
       activeVoice=voice;
+      voice.addEventListener("loadedmetadata",() => {
+        if(revision !== captionRevision || !Number.isFinite(voice.duration)) return;
+        captionUntil=Math.max(captionUntil,performance.now()+voice.duration*1000+600);
+      },{once:true});
       voice.addEventListener("ended",() => {
         if(revision !== captionRevision) return;
         activeVoice=undefined;
@@ -3455,7 +4141,7 @@ function createGallery(THREE) {
   function updateSoundscape() {
     if(!entered) return;
     const now=performance.now();
-    if(now>captionUntil && !captionBox.hidden) captionBox.hidden=true;
+    if(now>captionUntil && !activeVoice && !captionBox.hidden) captionBox.hidden=true;
     if(!soundEnabled) return;
     let nearBusker=0;
     if(buskerSite) {
@@ -3663,13 +4349,15 @@ function createGallery(THREE) {
       paper.rotation.y = (i - 1.5) * .035;
       box(.16, .016, .008, -.38, .85 + i * .018, .071, 0x77786e, rack);
     }
+    const coverColors = [0x9a594a,0x4b7182,0x8a7546,0x596b54,0x815a73,0x6a6a4d,0x536c80];
     rooms.forEach((room, i) => {
       const xOffset = -.51 + (i % 4) * .34;
       const yOffset = i < 4 ? .76 : .67;
-      const cover = box(.25, .35, .028, xOffset, yOffset, .145, [0x9a594a,0x4b7182,0x8a7546,0x596b54,0x815a73,0x6a6a4d,0x536c80][i], rack);
+      const color = coverColors[i % coverColors.length];
+      const cover = box(.25, .35, .028, xOffset, yOffset, .145, color, rack);
       cover.rotation.z = (i % 2 ? -.045 : .045);
-      const foldA = box(.075, .35, .024, xOffset - .16, yOffset, .10, [0x9a594a,0x4b7182,0x8a7546,0x596b54,0x815a73,0x6a6a4d,0x536c80][i], rack);
-      const foldB = box(.075, .35, .024, xOffset + .16, yOffset, .10, [0x9a594a,0x4b7182,0x8a7546,0x596b54,0x815a73,0x6a6a4d,0x536c80][i], rack);
+      const foldA = box(.075, .35, .024, xOffset - .16, yOffset, .10, color, rack);
+      const foldB = box(.075, .35, .024, xOffset + .16, yOffset, .10, color, rack);
       foldA.rotation.y = -.55;
       foldB.rotation.y = .55;
       box(.018, .34, .008, xOffset, yOffset, .165, 0xe6d7b8, rack);
@@ -3760,7 +4448,7 @@ function createGallery(THREE) {
             box(.56, 3.3, .04, x - side * .19, base + 1.65, z + jamb * 1.58, brass);
           }
           box(.55, .22, 3.7, x - side * .14, base + 3.47, z, stone);
-          const sign = label(rooms[index].name, 3.15, .41, lobby, 55);
+          const sign = label(rooms[index].name, 3.15, .41, lobby, 55, true);
           sign.position.set(x - side * .44, base + 3.83, z);
           sign.rotation.y = -side * Math.PI / 2;
           edge = right;
@@ -3788,8 +4476,9 @@ function createGallery(THREE) {
       const count = Math.max(1, Math.round(length / .54));
       for (let i = 0; i <= count; i++) {
         const t = i / count;
-        box(.052, height, .052, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t + height / 2,
+        const post = box(.052, height, .052, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t + height / 2,
           z1 + (z2 - z1) * t, dark);
+        staticBatchMeshes.push(post);
       }
       const start = new THREE.Vector3(x1, y1 + height, z1);
       const end = new THREE.Vector3(x2, y2 + height, z2);
@@ -3890,11 +4579,11 @@ function createGallery(THREE) {
     lightMarker(lobby, 0, 8.8, -5.6, 24, 69);
 
     box(9.6, 2.5, .12, 0, 8.42, -hallZ + .25, green);
-    const titleSign = label(title, 8.85, .92, lobby, 63);
+    const titleSign = label(title, 8.85, 1.15, lobby, 43, true, subtitle);
     titleSign.position.set(0, 8.59, -hallZ + .327);
-    const secondFloorSign = label("Second Floor", 3.9, .48, lobby, 49);
+    const secondFloorSign = label("Second Floor", 3.9, .48, lobby, 49, true);
     secondFloorSign.position.set(0, 7.62, -hallZ + .33);
-    const lobbySign = label("Grand Lobby", 5.3, .63, lobby, 57);
+    const lobbySign = label("Grand Lobby", 5.3, .63, lobby, 57, true);
     lobbySign.position.set(-6.65, 4.75, hallZ - .244);
     lobbySign.rotation.y = Math.PI;
 
@@ -3957,6 +4646,7 @@ function createGallery(THREE) {
       const localZ = hallX - x * wing.side;
       if (touchesFixture(wing.fixtures,localX,localZ)) return;
     } else if (floor) {
+      if (touchesFixture(upperFixtures, x, z)) return;
       if (Math.abs(x) < atriumX + .26 && z > stairTop - .24 && z < atriumSouth + .26 &&
           !(inStair && z <= stairTop)) return;
     } else {
@@ -3982,10 +4672,9 @@ function createGallery(THREE) {
     if (room !== currentRoom || location !== currentLocation) {
       currentRoom = room;
       currentLocation = location;
-      updateProgress();
+      updateLocation();
     }
     syncGalleryLighting(place.wing);
-    activateWing(place.wing);
   }
 
   function loadRoom(index) {
@@ -4010,6 +4699,10 @@ function createGallery(THREE) {
     const spawns = {
       "front-plaza": { x: 0, z: 44, surface: "plaza" },
       "rear-garden": { x: 0, z: -22.6, surface: "garden" },
+      "garden-sculpture": { x: sculptureLocation.x, z: sculptureLocation.z + 9.4, surface: "garden" },
+      "garden-exhibits": { ...gardenExhibits, surface: "garden" },
+      "garden-credits": { x: exhibitWall.creditsX, z: exhibitWall.z + 3.7, surface: "garden" },
+      "garden-instruments": { x: exhibitWall.instrumentsX, z: exhibitWall.z + 4.55, surface: "garden" },
       pool: { x: 0, z: -26.4, surface: "garden" },
       "weather-station": { x: 16.5, z: -30.65, surface: "garden" },
       "second-floor": { x: 0, z: 11.2, surface: "upper" },
@@ -4125,6 +4818,7 @@ function createGallery(THREE) {
       joystick.forward + (walkTime ? buttonWalk : 0);
     const strafe = Number(keys.has("KeyD")) - Number(keys.has("KeyA")) + joystick.right;
     if (!forward && !strafe) return;
+    if (!movementGuide.hidden) movementGuide.hidden = true;
     const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
     const speed = (sprint ? 8.1 : 4.75) * dt / Math.max(1, Math.hypot(forward, strafe));
     if (standFromBench) {
@@ -4177,7 +4871,7 @@ function createGallery(THREE) {
   let drag;
   canvas.addEventListener("pointerdown", (event) => {
     if (document.pointerLockElement === canvas) {
-      if (event.button === 0 && aimed) aimed.activate();
+      if (event.button === 0 && !modalOpen()) hitInteraction(center)?.activate();
       return;
     }
     if (event.button !== 0 || drag || modalOpen()) return;
@@ -4226,7 +4920,10 @@ function createGallery(THREE) {
       keys.add(event.code);
     }
     if (event.code === "KeyM" && entered && !event.repeat) setSound(!soundEnabled);
-    if (event.code === "KeyE" && aimed && !event.repeat) aimed.activate();
+    if (event.code === "KeyE" && !event.repeat) {
+      const selected = hitInteraction(center);
+      (selected?.keyboardActivate ?? selected?.activate)?.();
+    }
   });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   window.addEventListener("blur", () => { keys.clear(); stopControls(); });
@@ -4242,8 +4939,6 @@ function createGallery(THREE) {
   byId("touch-open").addEventListener("click", () => aimed?.activate());
 
   function hitInteraction(position) {
-    if (performance.now() < nextInteractionCheck) return aimed;
-    nextInteractionCheck = performance.now() + 120;
     ray.setFromCamera(position, camera);
     const wing = wings[currentRoom];
     const targetsHere = wing ? [...wing.targets, ...siteObjects] : siteObjects;
@@ -4251,6 +4946,19 @@ function createGallery(THREE) {
       object.userData.interaction && (!object.userData.interaction.landmark || distance <= 4.6)
     );
     return hit?.object.userData.interaction;
+  }
+
+  function nearbyNewsletterHint() {
+    if (rooms[currentRoom]?.id !== "newsletter") return "";
+    let distance = 4 ** 2;
+    let hint = "";
+    for (const { object, hint: text } of newsletterHints) {
+      const candidate = camera.position.distanceToSquared(object.getWorldPosition(newsletterHintPoint));
+      if (candidate >= distance) continue;
+      distance = candidate;
+      hint = text;
+    }
+    return hint;
   }
 
   buildEnvironment();
@@ -4471,39 +5179,56 @@ function createGallery(THREE) {
   camera.position.set(0, groundLevel(0,47.25) + 1.67, 47.25);
   pitch = .065;
   setTimeOfDay("night");
-  renderer.setAnimationLoop(() => {
+  buildStaticBatches();
+  renderer.setAnimationLoop(now => {
+    if (!entered || document.hidden) return;
+    if (lowGraphics.checked) {
+      if (now + .5 < nextFrame) return;
+      if (now - nextFrame > 100) nextFrame = now;
+      nextFrame += 1000 / 30;
+    }
     const dt = Math.min(clock.getDelta(), .04);
+    if (!reduceMotion.matches) worldTime += dt;
     if (!modalOpen()) {
       const turn = Number(keys.has("ArrowLeft")) - Number(keys.has("ArrowRight"));
       const tilt = Number(keys.has("ArrowUp")) - Number(keys.has("ArrowDown"));
       look(-turn * dt * 650, -tilt * dt * 550);
       walk(dt);
       updateRoute();
-      animateVisitors(dt, lobbyVisitors, true);
-      animateVisitors(dt, gardenVisitors, true);
+    }
+    camera.rotation.set(pitch, yaw, 0);
+    camera.updateMatrixWorld();
+    viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    streamWingTextures(now);
+    for (const update of galleryAnimations) update(clock.elapsedTime);
+    if (!modalOpen()) {
+      if (inView(0, 2, 0, 25)) animateVisitors(dt, lobbyVisitors, true);
+      if (inView(0, 2, -34, 47)) animateVisitors(dt, gardenVisitors, true);
       for (const wing of wings) {
-        if (wing.index === currentRoom || Math.hypot(camera.position.x - wing.side * hallX,
-            camera.position.z - wing.z) < 12.4) animateVisitors(dt, wing.visitors, true);
+        if (wing.index === currentRoom || (Math.hypot(camera.position.x - wing.side * hallX,
+            camera.position.z - wing.z) < 12.4 &&
+            inView(wing.side * (hallX + wing.depth / 2), wing.floor * upperY + 2.5, wing.z, wing.depth / 2 + 5))) {
+          animateVisitors(dt, wing.visitors, true);
+        }
       }
-      if (camera.position.y < upperY / 2) animateVisitors(dt, firstFloorRoamers, true);
-      else animateVisitors(dt, secondFloorRoamers, true);
+      animateVisitors(dt, camera.position.y < upperY / 2 ? firstFloorRoamers : secondFloorRoamers, true);
     }
     animateLighting();
     animatePark(dt);
     animateCampus(dt);
     animateFestival(dt);
+    performanceTV?.update(rooms[currentRoom]?.id === "reading-room" && !modalOpen(), soundEnabled);
     const visibleFloor = camera.position.y >= upperY / 2 ? 1 : 0;
     for (const [floor, crowd] of [[0, firstFloorRoamers], [1, secondFloorRoamers]]) {
       for (const visitor of crowd) {
         visitor.group.visible = floor === visibleFloor;
       }
     }
-    camera.rotation.set(pitch, yaw, 0);
-    camera.updateMatrixWorld();
-    const next = hitInteraction(center);
-    if (next !== aimed || (aimed && !prompt.textContent) || (!aimed && prompt.textContent)) {
-      aimed = next;
-      prompt.textContent = aimed ? (touch ? "" : "E · ") + aimed.title : "";
+    if (now >= nextInteractionCheck) {
+      aimed = hitInteraction(center);
+      const hint = aimed ? aimed.prompt ?? ((touch ? "" : "E · ") + aimed.title) : nearbyNewsletterHint();
+      if (prompt.textContent !== hint) prompt.textContent = hint;
+      nextInteractionCheck = now + 120;
     }
     renderer.render(scene, camera);
   });
@@ -4514,6 +5239,7 @@ function createGallery(THREE) {
   const drawMap = (canvas, floor, visitor) => drawMuseumMap(canvas, mapLayout, floor, visitor);
   return {
     loadRoom, position, guideTo, stopControls, startSound, drawMap, teleport, setTimeOfDay,
+    openPerformanceTV: () => performanceTV?.open(),
     isSoundEnabled: () => soundEnabled, toggleSound: () => setSound(!soundEnabled),
   };
 }

@@ -2,6 +2,7 @@
 export default {
   id: "cmm-plots",
   name: "CMM Plots",
+  entranceDescription: "Student plots of clouds and storms,\nfrom drizzle to temperature anomalies.",
   placement: { floor: 1, side: -1, z: -7.25, layout: "plots" },
   look: { wall:0x58636a, panel:0x303a43, trim:0x9aadb4, beam:0xf4f7ff, spacing:3.02 },
   items: [
