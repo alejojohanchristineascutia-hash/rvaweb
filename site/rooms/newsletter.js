@@ -4,7 +4,8 @@ export default {
   id: "newsletter",
   name: "Newsletter",
   placement: { floor: 0, side: -1, z: 7.25, layout: "reading" },
-  look: { wall: 0xd2b38b, panel: 0x6e4836, trim: 0xb9955c, beam: 0xffdba0, spacing: 3.08 },
+  minDepth: 28.5,
+  look: { wall: 0xddd2b8, panel: 0x315c59, trim: 0xb9955c, beam: 0xffe2ad, spacing: 3.08 },
   items: featuredNewsletters.map(id => {
     const issue = newsletterIssues.find(book => book.id === id);
     return {
@@ -17,13 +18,13 @@ export default {
       url: `./artworks/03%20Newsletter/issues/${issue.id}/01.webp`,
     };
   }),
-  furnish({ depth, width, displayTable, woodBookshelf, placeReadingBooks }) {
-    const first = -depth * .43;
-    const second = -depth * .68;
-    displayTable(-.62, first, 3.31, 1.62, .86);
-    displayTable(.54, second, 3.31, 1.62, .86);
-    woodBookshelf(width / 2 - .50, -depth + 3.25);
-    placeReadingBooks(newsletterIssues.slice(0, 12), -.62, first, .86);
-    placeReadingBooks(newsletterIssues.slice(12), .54, second, .86);
+  furnish({ depth, newsletterDisplay, floorMat, newsletterRack }) {
+    featuredNewsletters.forEach((id, index) => {
+      const issue = newsletterIssues.find(book => book.id === id);
+      newsletterDisplay(issue, index % 2 ? 3.32 : -3.32, -4.2 - Math.floor(index / 2) * 4.05, index);
+    });
+    // No furniture crosses the aisle; all 24 covers face visitors on raised tiers.
+    floorMat(2.35, 19.6, 0, -12.2, 0x467b72);
+    newsletterRack(newsletterIssues, 0, -depth + 4.2);
   },
 };

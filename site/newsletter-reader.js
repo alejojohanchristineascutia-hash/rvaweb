@@ -1,4 +1,4 @@
-import { newsletterIssues, newsletterPage } from "./rooms/newsletter-catalog.js";
+import { featuredNewsletters, newsletterIssues, newsletterPage } from "./rooms/newsletter-catalog.js";
 
 export function bookSpreads(issue) {
   const wide = issue.aspect > 1;
@@ -82,10 +82,12 @@ export function createNewsletterReader(dialog, soundEnabled) {
   let turn;
   let afterClose;
 
-  function pageImage(book, leaf, reportErrors = false) {
+  function pageImage(book, leaf, reportErrors = false, defer = false) {
     if (!leaf) return;
     const image = document.createElement("img");
-    image.src = newsletterPage(book, leaf.page).href;
+    const source = newsletterPage(book, leaf.page).href;
+    if (defer) image.dataset.deferredSrc = source;
+    else image.src = source;
     image.alt = leaf.half ? `${book.title}, sheet ${leaf.page}, ${leaf.half} side` :
       `${book.title}, page ${leaf.page}`;
     if (leaf.half) image.dataset.half = leaf.half;
@@ -96,18 +98,34 @@ export function createNewsletterReader(dialog, soundEnabled) {
     return image;
   }
 
-  for (const book of newsletterIssues) {
+  const binding = document.createElement("div");
+  binding.className = "book-spiral";
+  binding.setAttribute("aria-hidden", "true");
+  for (let ring = 0; ring < 9; ring++) binding.append(document.createElement("span"));
+  stage.append(binding);
+  const orderedBooks = [
+    ...featuredNewsletters.map(id => newsletterIssues.find(book => book.id === id)),
+    ...newsletterIssues.filter(book => !featuredNewsletters.includes(book.id)),
+  ];
+  for (const book of orderedBooks) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "newsletter-book-choice";
     const cover = document.createElement("span");
     cover.className = "shelf-cover";
-    const image = pageImage(book, bookSpreads(book)[0].right);
+    const image = pageImage(book, bookSpreads(book)[0].right, false, true);
     image.alt = "";
     image.loading = "lazy";
     cover.append(image);
     const name = document.createElement("strong");
     name.textContent = book.title;
+    const featured = featuredNewsletters.indexOf(book.id);
+    if (featured >= 0) {
+      const badge = document.createElement("span");
+      badge.className = "newsletter-featured";
+      badge.textContent = `Gallery ${String(featured + 1).padStart(2, "0")}`;
+      button.append(badge);
+    }
     const author = document.createElement("span");
     author.className = "shelf-author";
     author.textContent = book.author;
@@ -162,6 +180,10 @@ export function createNewsletterReader(dialog, soundEnabled) {
   }
 
   function showShelf(moveFocus) {
+    for (const image of shelf.querySelectorAll("img[data-deferred-src]")) {
+      image.src = image.dataset.deferredSrc;
+      delete image.dataset.deferredSrc;
+    }
     endTurn();
     dialog.dataset.view = "shelf";
     info.hidden = true;
