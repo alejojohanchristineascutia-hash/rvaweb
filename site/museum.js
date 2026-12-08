@@ -265,8 +265,9 @@ try {
   byId("welcome-help").hidden = true;
 } catch (error) {
   console.error(error);
+  const reason = error instanceof Error ? error.message : String(error);
   byId("welcome-help").textContent =
-    "The 3D view could not start. Check that your browser supports WebGL and has graphics acceleration enabled. You can still browse every exhibit.";
+    `The 3D view could not start: ${reason}. You can still browse every exhibit.`;
   byId("browse").hidden = false;
   byId("enter").hidden = true;
   byId("guide").textContent = "Use Exhibits to browse the collection.";
@@ -473,6 +474,14 @@ function createGallery(THREE) {
     return addMesh(new THREE.CylinderGeometry(top, base, h, 12), color, parent, true);
   }
 
+  function sphere(radius, color, parent) {
+    return addMesh(new THREE.SphereGeometry(radius, 24, 16), color, parent, true);
+  }
+
+  function torus(radius, tube, color, parent) {
+    return addMesh(new THREE.TorusGeometry(radius, tube, 10, 64), color, parent, true);
+  }
+
   function planter(x, z) {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
@@ -615,7 +624,7 @@ function createGallery(THREE) {
       planter(side * (width / 2 - 1.1), -1.17);
       planter(side * (width / 2 - 1.1), -depth + 1.02);
     }
-    paving(roomGroup, "marble", width - .45, depth - .12, 0, -.002, -depth / 2, 2.18);
+    paving(roomGroup, look.floor || "marble", width - .45, depth - .12, 0, -.002, -depth / 2, 2.18);
     for (const side of [-1, 1]) {
       const wallBase = box(.014, .33, depth - 1.18, side * (width / 2 - .17), .72, -depth / 2, shell);
       dress(wallBase, "weave", 1, Math.max(2, Math.round(depth / 3)));
@@ -658,11 +667,11 @@ function createGallery(THREE) {
     return list.some(f => Math.abs(x - f.x) < f.halfW && Math.abs(z - f.z) < f.halfD);
   }
 
-  function floorMat(w, d, x, z, color) {
+  function floorMat(w, d, x, z, color, finish = "weave") {
     const rug = addMesh(new THREE.PlaneGeometry(w, d), color, roomGroup, true);
     rug.rotation.x = -Math.PI / 2;
     rug.position.set(x, .012, z);
-    dress(rug, "weave", Math.round(w), Math.round(d));
+    if (finish) dress(rug, finish, Math.round(w), Math.round(d));
     for (const side of [-1, 1]) {
       box(.045, .008, d, x + side * (w / 2 - .09), .018, z, color);
     }
@@ -767,10 +776,11 @@ function createGallery(THREE) {
     markFixture(galleryFixtures, x, z, .65, 2.78);
   }
 
-  function posterBoard(item, x, z) {
+  function posterBoard(item, x, z, scale = 1) {
     const easel = new THREE.Group();
     easel.position.set(x, 0, z);
     easel.rotation.y = x > 0 ? -.23 : .23;
+    easel.scale.setScalar(scale);
     roomGroup.add(easel);
     box(1.78,.087,.91,0,.055,.10,walnut,easel);
     const mount = new THREE.Group();
@@ -780,7 +790,7 @@ function createGallery(THREE) {
     dress(box(1.72,2.04,.082,0,-.02,-.115,carvedWood,mount),"timber",2,2);
     frameExhibit(item,mount,1.50,1.59,0xc39b71,.21);
     for(const side of [-1,1]) box(.09,1.82,.13,side*.71,.94,-.19,walnut,easel).rotation.x=.12;
-    markFixture(galleryFixtures,x,z,1.99,1.14);
+    markFixture(galleryFixtures,x,z,1.99 * scale,1.14 * scale);
   }
 
   function placeReadingBooks(issues, centerX, centerZ, y) {
@@ -813,7 +823,7 @@ function createGallery(THREE) {
     room.furnish({
       room, look, hero: room.items[0], depth, width, walnut,
       floorMat, galleryBench, displayTable, box, woodBookshelf,
-      brassReadingLamp, horizontalExhibit, placeReadingBooks,
+      brassReadingLamp, horizontalExhibit, posterBoard, placeReadingBooks, cylinder, sphere, torus, label,
       markFixture: (...args) => markFixture(galleryFixtures, ...args),
     });
   }
@@ -826,16 +836,16 @@ function createGallery(THREE) {
     return mount;
   }
 
-  function wallExhibit(item, side, z, layout, index, look) {
+  function wallExhibit(item, side, z, layout, index, look, enlarged = false) {
     const photo = layout === "photo";
     const salon = layout === "salon";
     const plots = layout === "plots";
-    const w = photo ? 2.84 : salon ? [2.65, 2.02, 2.41][index % 3] : plots ? 2.62 : 2.55;
-    const h = photo ? 2.11 : salon ? [1.96, 1.61, 2.12][index % 3] : plots ? 1.90 : 1.86;
+    const w = enlarged ? 3.55 : photo ? 2.84 : salon ? [2.65, 2.02, 2.41][index % 3] : plots ? 2.62 : 2.55;
+    const h = enlarged ? 2.65 : photo ? 2.11 : salon ? [1.96, 1.61, 2.12][index % 3] : plots ? 1.90 : 1.86;
     const y = salon ? [2.20, 2.10, 2.28][index % 3] : 2.18;
     const mount = displayMount(side * (width / 2 - (photo ? .43 : .30)), y, z, -side * Math.PI / 2);
-    const bayW = photo ? 3.20 : plots ? 2.88 : 2.95;
-    const bayH = photo ? 2.92 : 2.82;
+    const bayW = enlarged ? 4.05 : photo ? 3.20 : plots ? 2.88 : 2.95;
+    const bayH = enlarged ? 3.48 : photo ? 2.92 : 2.82;
     box(bayW, bayH, .073, 0, .083, -.171, look.panel, mount);
     if (photo) {
       for (const edge of [-1, 1]) {
@@ -889,7 +899,11 @@ function createGallery(THREE) {
     const poster = wing.layout === "poster";
     if (wing.layout === "spotlight") back.position.y = 2.82;
     frameExhibit(hero, back, poster ? 6.20 : 5.56, poster ? 2.89 : 2.50, look.trim);
-    box(poster ? 2.60 : 1.77, .055, .13, 0, 1.56, .012, look.beam, back, false);
+    // In spotlight rooms the hero sits high enough that this crossbar lands
+    // directly over the room name plaque. Keep that fixture for other layouts.
+    if (wing.layout !== "spotlight") {
+      box(poster ? 2.60 : 1.77, .055, .13, 0, 1.56, .012, look.beam, back, false);
+    }
     pictureWash(back, 6.2, 3.86, look.beam);
     if (wing.layout === "spotlight") editorialDetails(hero, z, look);
 
@@ -898,12 +912,17 @@ function createGallery(THREE) {
       posterBoard(items[i+1], i % 2 ? -2.10 : 2.10, -5.65 - 3.62 * i);
     }
     const sideItems = items.slice(1 + boardCount);
+    const wallItems = sideItems.slice(Math.min(room.freestandingCount || 0, sideItems.length));
     const groupedPlots = wing.layout === "plots";
-    const pairSpan = Math.ceil(sideItems.length / 2);
-    sideItems.forEach((item, i) => {
-      const lane = groupedPlots ? i % pairSpan : Math.floor(i / 2);
+    const pairSpan = Math.ceil(wallItems.length / 2);
+    wallItems.forEach((item, i) => {
+      const spreadFreedWall = Boolean(room.freestandingCount) && wallItems.length > 1;
+      const lane = spreadFreedWall
+        ? i / (wallItems.length - 1) * (depth - 7.4)
+        : groupedPlots ? i % pairSpan : Math.floor(i / 2);
       const side = (groupedPlots ? i >= pairSpan : i % 2) ? 1 : -1;
-      wallExhibit(item, side, -3.78 - lane * look.spacing, wing.layout, i, look);
+      const z = spreadFreedWall ? -3.7 - lane : -3.78 - lane * look.spacing;
+      wallExhibit(item, side, z, wing.layout, i, look, spreadFreedWall);
     });
   }
 
@@ -928,7 +947,7 @@ function createGallery(THREE) {
     returnSign.position.set(0, 3.78, -.23);
     returnSign.rotation.y = Math.PI;
     displayGallery(wing, room, look);
-    const lane = layout === "poster" ? 3.7 : 2.75;
+    const lane = layout === "poster" ? 3.7 : room.freestandingCount ? 4.05 : 2.75;
     for (let i=0; i<(room.items.length>7 ? 3 : 2); i++) {
       const side = i%2 ? 1 : -1;
       const outer = lane + .34 + (i>1 ? .27 : 0);
@@ -978,6 +997,7 @@ function createGallery(THREE) {
     roof: { base: "#7e4434", light: "#b78058", dark: "#49291f", type: "roof" },
     weave: { base: "#b68d5b", light: "#e4c696", dark: "#7e5632", type: "weave" },
     grass: { base: "#51664a", light: "#819466", dark: "#304b3a", type: "grass" },
+    weather: { base: "#274b63", light: "#74b9c8", dark: "#183146", type: "isobar" },
   };
   const surfaces = new Map();
   const surfaceVariants = new Map();
@@ -1047,6 +1067,22 @@ function createGallery(THREE) {
             pen.strokeRect(x + stagger + 1.5, y + 1.5, 14, 5);
           }
         }
+      }
+      if (type === "isobar") {
+        pen.lineWidth = 2.4;
+        pen.strokeStyle = high;
+        for (let i = 0; i < 7; i++) {
+          pen.globalAlpha = .22 + (i % 3) * .06;
+          pen.beginPath();
+          pen.ellipse(128 + (i % 2 ? 16 : -12), 128 + (i % 3 - 1) * 13,
+            34 + i * 15, 22 + i * 13, (i - 3) * .06, .15, Math.PI * 1.72);
+          pen.stroke();
+        }
+        pen.globalAlpha = .35;
+        pen.fillStyle = high;
+        pen.beginPath();
+        pen.arc(128, 128, 4, 0, Math.PI * 2);
+        pen.fill();
       }
       pen.lineWidth = 1;
       for (let i = 0; i < 2900; i++) {
