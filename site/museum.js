@@ -16,6 +16,7 @@ const artImage = byId("art-image");
 const prompt = byId("prompt");
 const touch = matchMedia("(pointer: coarse)").matches;
 const viewed = new Set();
+const exhibitCount = new Set(rooms.flatMap(room => room.items.map(item => item.url))).size;
 const keys = new Set();
 let currentRoom = -1;
 let currentLocation = "Front Plaza";
@@ -73,7 +74,7 @@ roomSelect.addEventListener("change", renderDirectory);
 
 function updateProgress() {
   byId("progress").textContent = currentLocation + " · " + viewed.size + " / " +
-    rooms.reduce((sum, room) => sum + room.items.length, 0) + " viewed";
+    exhibitCount + " viewed";
   byId("walk-location").textContent = currentLocation;
 }
 
@@ -87,7 +88,7 @@ function renderDirectory() {
   const list = byId("exhibits");
   list.replaceChildren();
   const { id, items } = rooms[Number(roomSelect.value)];
-  if (id === "newsletter") {
+  if (id === "newsletter" || id === "reading-room") {
     const library = document.createElement("button");
     library.className = "newsletter-library-link";
     library.textContent = "Choose a newsletter book";
@@ -318,6 +319,21 @@ function createGallery(THREE) {
     ...room.placement, index, fixtures: [], targets: [], visitors: [], textureQueue: [], viewPoints: [],
     depth: Math.max(11.8, 5.9 + Math.ceil(Math.max(0, room.items.length - 1) / 2) * 3.12),
   }));
+  const galleryAnimations = [];
+  const wings = rooms.map((room, index) => {
+    const panelCount = room.placement.layout === "photo"
+      ? Math.min(8, room.items.filter(item => item.display === "panel").length)
+      : 0;
+    const displayCount = room.items.length - panelCount;
+    const photoLanes = Math.ceil(Math.max(0, displayCount - 1) / 2);
+    const depth = room.placement.layout === "photo"
+      ? 3.78 + Math.max(0, photoLanes - 1) * room.look.spacing + 2.5
+      : 5.9 + Math.ceil(Math.max(0, displayCount - 1) / 2) * 3.12;
+    return {
+      ...room.placement, index, fixtures: [], targets: [], visitors: [], textureQueue: [],
+      depth: Math.max(11.8, depth),
+    };
+  });
   let surface = "plaza";
   let standFromBench;
   let depth, roomGroup, targets, aimed, visitors, accent, textureQueue;
@@ -374,13 +390,14 @@ function createGallery(THREE) {
   function newsletterPlaque(item, mount, width, top) {
     const canvas = document.createElement("canvas");
     canvas.width = 1080;
-    canvas.height = 340;
+    canvas.height = item.plaqueHeight ?? 320;
+    const scale = canvas.height / 320;
     const pen = canvas.getContext("2d");
     pen.fillStyle = "#272923";
     pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.strokeStyle = "#bd9c60";
     pen.lineWidth = 5;
-    pen.strokeRect(10, 10, 1060, 320);
+    pen.strokeRect(10, 10, 1060, canvas.height - 20);
     pen.textBaseline = "top";
 
     function paragraph(text, top, font, color, lineHeight) {
@@ -401,17 +418,20 @@ function createGallery(THREE) {
       return top + lineHeight;
     }
 
-    const titleEnd = paragraph(item.title, 27, "bold 43px Georgia", "#f7e7c8", 47);
-    const creditEnd = paragraph(`Created by ${item.author}`, titleEnd + 8,
-      "bold 32px system-ui", "#efcd91", 40);
-    paragraph(item.caption, creditEnd + 13, "32px system-ui", "#f1ece1", 42);
+    const titleEnd = paragraph(item.title, 27 * scale, `bold ${43 * scale}px Georgia`, "#f7e7c8", 47 * scale);
+    const credit = item.credit ?? item.author;
+    const creditEnd = credit
+      ? paragraph(`${item.creditLabel ?? "Created by"} ${credit}`, titleEnd + 8 * scale, `bold ${32 * scale}px system-ui`, "#efcd91", 40 * scale)
+      : titleEnd;
+    if (item.caption) paragraph(item.caption, creditEnd + 13 * scale, `${32 * scale}px system-ui`, "#f1ece1", 42 * scale);
 
-    const card = addMesh(new THREE.PlaneGeometry(width, width * 340 / 1080), 0xffffff, mount);
+    const cardHeight = width * canvas.height / canvas.width;
+    const card = addMesh(new THREE.PlaneGeometry(width, cardHeight), 0xffffff, mount);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     card.material.map = texture;
     card.material.toneMapped = false;
-    card.position.set(0, top - width * 340 / 2160, .11);
+    card.position.set(0, top - cardHeight / 2, .11);
     card.userData.interaction = { title: `Read ${item.title}`, activate: () => openArtwork(item) };
     targets.push(card);
   }
@@ -430,8 +450,8 @@ function createGallery(THREE) {
       const uv = sheet.geometry.attributes.uv;
       for(let i=0;i<uv.count;i++) uv.setXY(i,u+uv.getX(i)*spanU,v+uv.getY(i)*spanV);
     }
-    if (item.newsletterId && plaqueOffset > 0) {
-      newsletterPlaque(item, mount, Math.min(maxW + .15, 3.40), -h / 2 - .14);
+    if ((item.newsletterId || item.credit || item.author || item.caption) && plaqueOffset > 0) {
+      newsletterPlaque(item, mount, item.plaqueWidth ?? Math.min(maxW + .15, 3.40), -h / 2 - .14);
     } else if (plaqueOffset > 0) {
       const plaque = label(item.title.slice(0,75),Math.min(2.45,maxW),.235,mount,43);
       plaque.position.set(0,-h/2-plaqueOffset,.10);
@@ -525,6 +545,14 @@ function createGallery(THREE) {
 
   function cylinder(top, base, h, color, parent) {
     return addMesh(new THREE.CylinderGeometry(top, base, h, 12), color, parent, true);
+  }
+
+  function sphere(radius, color, parent = roomGroup) {
+    return addMesh(new THREE.SphereGeometry(radius, 20, 16), color, parent, true);
+  }
+
+  function torus(radius, tube, color, parent = roomGroup) {
+    return addMesh(new THREE.TorusGeometry(radius, tube, 10, 48), color, parent, true);
   }
 
   function planter(x, z) {
@@ -943,6 +971,8 @@ function createGallery(THREE) {
       box(.065, .007, depth - .48, side * 4.33, -.005, -depth / 2, 0x6e5740);
       planter(side * (width / 2 - 1.1), -1.17);
       if (room.id !== "rs-maps") planter(side * (width / 2 - 1.1), -depth + 1.02);
+      if (room.id !== "photography") planter(side * (width / 2 - 1.1), -1.17);
+      if (room.id !== "photography") planter(side * (width / 2 - 1.1), -depth + 1.02);
     }
     paving(roomGroup, "marble", width - .45, depth - .12, 0, -.002, -depth / 2, 2.18);
     for (const side of [-1, 1]) {
@@ -1012,7 +1042,7 @@ function createGallery(THREE) {
     markFixture(galleryFixtures, x, z, along ? .68 : span, along ? span : .68);
   }
 
-  function pictureWash(mount, w, h, color) {
+  function pictureWash(mount, w, h, color, front = false) {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
     const pen = c.getContext("2d");
@@ -1027,7 +1057,7 @@ function createGallery(THREE) {
     panel.material.transparent = true;
     panel.material.depthWrite = false;
     panel.material.opacity = .48;
-    panel.position.set(0, .14, -.105);
+    panel.position.set(0, front ? 0 : .14, front ? .075 : -.105);
   }
 
   function displayTable(x, z, w, d, tableTop, style) {
@@ -1079,25 +1109,102 @@ function createGallery(THREE) {
     glow(roomGroup, 0xffd375, x, y + .340, z, .65, .26);
   }
 
-  function woodBookshelf(x, z) {
+  function woodBookshelf(x, z, rotation = -Math.PI / 2, tall = false, issues = []) {
     const shelf = new THREE.Group();
     shelf.position.set(x, 0, z);
-    shelf.rotation.y = -Math.PI / 2;
+    shelf.rotation.y = rotation;
     roomGroup.add(shelf);
-    dress(box(2.78, .06, .62, 0, 1.08, 0, carvedWood, shelf), "timber", 3, 1);
-    dress(box(2.74, .88, .065, 0, .56, -.275, carvedWood, shelf), "timber", 3, 1);
-    for (const y of [.13, .55]) box(2.73,.056,.56,0,y,0,carvedWood,shelf);
-    for (const x of [-1.34, 1.34]) box(.086,1.03,.59,x,.56,0,walnut,shelf);
-    for (let i=0;i<12;i++) {
-      const h=.22+(i%4)*.025;
-      const book=box(.068+(i%3)*.014,h,.29,-1.17+i*.15,.16+h/2,.11,
-        [0x86564d,0x7a8061,0x55475e,0xb1906d,0xbca381][i%5],shelf);
-      book.rotation.z=i%4===0 ? -.065 : 0;
+    const top = tall ? 2.55 : 1.08;
+    dress(box(2.78, .06, .62, 0, top, 0, carvedWood, shelf), "timber", 3, 1);
+    dress(box(2.74, top - .2, .065, 0, (top + .04) / 2, -.275, carvedWood, shelf),
+      "timber", 3, tall ? 3 : 1);
+    const levels = tall ? [.13, .55, 1.08, 1.57, 2.06] : [.13, .55];
+    for (const y of levels) box(2.73, .056, .56, 0, y, 0, carvedWood, shelf);
+    for (const x of [-1.34, 1.34]) box(.086, top - .05, .59, x, (top + .04) / 2, 0, walnut, shelf);
+    for (const y of tall ? [.13, .55, 1.57, 2.06] : [.13]) {
+      for (let i = 0; i < 12; i++) {
+        const h = .22 + (i % 4) * .025;
+        const book = box(.068 + (i % 3) * .014, h, .29, -1.17 + i * .15, y + .03 + h / 2, .11,
+          [0x86564d, 0x7a8061, 0x55475e, 0xb1906d, 0xbca381][(i + Math.round(y * 10)) % 5], shelf);
+        book.rotation.z = i % 4 === 0 ? -.065 : 0;
+      }
+    }
+    for (const [index, issue] of issues.entries()) {
+      const bookX = (index - (issues.length - 1) / 2) * .36;
+      const bookHeight = .32;
+      const bookWidth = bookHeight * (issue.aspect > 1 ? issue.aspect / 2 : issue.aspect);
+      box(bookWidth, bookHeight, .06, bookX, 1.27, .18, walnut, shelf);
+      const cover = addMesh(new THREE.PlaneGeometry(bookWidth, bookHeight), 0xe0ccaa, shelf);
+      cover.position.set(bookX, 1.27, .213);
+      if (issue.aspect > 1) {
+        const uv = cover.geometry.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, .5 + uv.getX(i) / 2);
+      }
+      queueExhibitTexture(cover, new URL(`./artworks/03%20Newsletter/issues/${issue.id}/01.webp`, import.meta.url).href);
+      cover.userData.interaction = { title: `Read ${issue.title}`, activate: () => openNewsletter(issue.id) };
+      targets.push(cover);
     }
     markFixture(galleryFixtures, x, z, .65, 2.78);
   }
 
-  function posterBoard(item, x, z) {
+  function chessDisplay(x, z, y) {
+    const board = new THREE.Group();
+    board.position.set(x, y, z);
+    roomGroup.add(board);
+    const square = .102;
+    const cream = 0xe6cf9f, dark = 0x3e3029;
+    box(.91, .048, .91, 0, .024, 0, walnut, board);
+    for (let row = 0; row < 8; row++) {
+      for (let file = 0; file < 8; file++) {
+        const px = (file - 3.5) * square, pz = (row - 3.5) * square;
+        box(square, .009, square, px, .052, pz, (file + row) % 2 ? dark : cream, board);
+        if (row > 1 && row < 6) continue;
+        const pawn = row === 1 || row === 6;
+        const color = row < 2 ? dark : cream;
+        const height = pawn ? .072 : [.086, .095, .102, .126, .118, .102, .095, .086][file];
+        cylinder(.027, .033, .017, color, board).position.set(px, .065, pz);
+        cylinder(.013, .023, height - .026, color, board).position.set(px, .06 + height / 2, pz);
+        if (!pawn && (file === 0 || file === 7)) {
+          box(.037, .024, .037, px, .057 + height, pz, color, board);
+        } else {
+          const crown = addMesh(new THREE.SphereGeometry(pawn ? .016 : .020, 8, 6), color, board, true);
+          crown.position.set(px, .057 + height, pz);
+        }
+      }
+    }
+  }
+
+  function sungkaDisplay(x, z) {
+    const display = new THREE.Group();
+    display.position.set(x, 1.12, z);
+    display.rotation.y = Math.PI / 2;
+    roomGroup.add(display);
+    dress(box(1.85, .075, .50, 0, .0375, 0, carvedWood, display), "timber", 2, 1);
+    for (const side of [-1, 1]) {
+      cylinder(.16, .16, .009, 0x422719, display).position.set(side * .74, .079, 0);
+      for (let i = 0; i < 7; i++) {
+        const cupX = (i - 3) * .166;
+        cylinder(.067, .067, .009, 0x422719, display).position.set(cupX, .079, side * .125);
+        for (const seed of [-1, 1]) {
+          const shellPiece = addMesh(new THREE.SphereGeometry(.025, 6, 4), shell, display, true);
+          shellPiece.position.set(cupX + seed * .025, .096, side * .125);
+          shellPiece.scale.y = .53;
+        }
+      }
+    }
+    const sign = label("Sungka", .62, .18, display, 36);
+    sign.position.set(0, .18, -.19);
+    const target = new THREE.Mesh(new THREE.BoxGeometry(1.85, .30, .50),
+      new THREE.MeshBasicMaterial({ visible: false }));
+    target.userData.interaction = { title: "About sungka", activate: () => takePlace(
+      "Sungka",
+      "Sungka is a Filipino game played by two people. Players take turns moving shells around the small cups and collecting them in the larger cups at either end."
+    ) };
+    display.add(target);
+    targets.push(target);
+  }
+
+  function posterBoard(item, x, z, scale = 1) {
     const easel = new THREE.Group();
     easel.position.set(x, 0, z);
     easel.rotation.y = x > 0 ? -.23 : .23;
@@ -1213,7 +1320,143 @@ function createGallery(THREE) {
       floorMat, galleryBench, displayTable, box, woodBookshelf,
       brassReadingLamp, horizontalExhibit, placeReadingBooks, cylinder,
       sphere: furnitureSphere, cone: furnitureCone, furnitureText, furnitureShape, readingLight,
+      brassReadingLamp, horizontalExhibit, posterBoard, placeReadingBooks, cylinder, sphere, torus, label, sungkaDisplay, chessDisplay,
+      weatherStationShelf: (x, z) => makeWeatherStationShelf(x, z, look),
+      sunshineRecorder: (x, z) => makeSunshineRecorder(x, z),
+      satellitePedestal: (x, z) => makeSatellitePedestal(x, z),
       markFixture: (...args) => markFixture(galleryFixtures, ...args),
+    });
+  }
+
+  function makeWeatherStationShelf(x, z, look) {
+    const shelf = new THREE.Group();
+    shelf.position.set(x, .22, z);
+    shelf.scale.setScalar(1.10);
+    roomGroup.add(shelf);
+    markFixture(galleryFixtures, x, z, 2.12, .88);
+
+    box(1.48, 2.12, .10, 0, 1.37, .36, look.panel, shelf);
+    for (const y of [.67, 1.34, 2.01]) {
+      box(1.58, .075, .66, 0, y, 0, walnut, shelf);
+      box(1.58, .09, .055, 0, y + .02, -.31, look.trim, shelf);
+    }
+    const shelfLabel = (text, px, py, w = .52) => {
+      const plaque = label(text, w, .085, shelf, 30);
+      plaque.position.set(px, py, -.338);
+      plaque.rotation.y = Math.PI;
+    };
+
+    const tube = cylinder(.035, .035, .48, 0xe5e8df, shelf);
+    tube.position.set(-.43, .98, -.12);
+    const mercury = cylinder(.012, .012, .29, 0xb8524b, shelf);
+    mercury.position.set(-.47, .89, -.12);
+    const bulb = cylinder(.05, .05, .075, 0xb8524b, shelf);
+    bulb.position.set(-.43, .75, -.12);
+    shelfLabel("THERMOMETER", -.43, .69);
+
+    const thermographBase = box(.38, .075, .30, .22, .74, -.10, 0x6b5944, shelf);
+    thermographBase.material.emissive.set(0x17120d);
+    const drum = cylinder(.125, .125, .24, 0xe5e8df, shelf);
+    drum.position.set(.22, .96, -.12);
+    drum.rotation.x = Math.PI / 2;
+    const chartFace = addMesh(new THREE.TorusGeometry(.09, .006, 6, 24), 0xb8524b, shelf, true);
+    chartFace.position.set(.22, .96, -.245);
+    const stylus = box(.18, .018, .018, .30, .88, -.27, 0xb89856, shelf);
+    stylus.rotation.z = -.18;
+    const stylusTip = cylinder(.018, .018, .045, 0x273341, shelf);
+    stylusTip.position.set(.38, .87, -.27);
+    shelfLabel("THERMOGRAPH", .28, .69);
+
+    const dial = cylinder(.22, .22, .055, 0xc6a968, shelf);
+    dial.position.set(.28, 1.68, .28);
+    dial.rotation.x = -Math.PI / 2;
+    shelfLabel("BAROMETER", .31, 1.36);
+    const dialCenter = cylinder(.035, .035, .062, 0x273341, shelf);
+    dialCenter.position.set(.28, 1.68, .245);
+    dialCenter.rotation.x = -Math.PI / 2;
+    box(.15, .014, .018, .28, 1.72, .22, 0x273341, shelf);
+
+    const vaneMast = cylinder(.022, .022, .30, 0xb89856, shelf);
+    vaneMast.position.set(-.20, 1.54, -.12);
+    const vaneArrow = box(.40, .035, .055, -.20, 1.72, -.12, 0xb89856, shelf);
+    vaneArrow.rotation.y = -.18;
+    box(.12, .15, .045, -.37, 1.73, -.12, look.trim, shelf);
+    shelfLabel("WIND VANE", -.31, 1.36);
+
+    const anemometerMast = cylinder(.023, .023, .43, 0xb89856, shelf);
+    anemometerMast.position.set(-.19, 2.27, -.12);
+    for (let i = 0; i < 3; i++) {
+      const angle = i * Math.PI * 2 / 3;
+      const arm = box(.20, .025, .025, -.19, 2.50, -.08, 0xb89856, shelf);
+      arm.rotation.y = angle;
+      const cup = cylinder(.065, .045, .075, 0xe5e8df, shelf);
+      cup.position.set(-.19 + Math.cos(angle) * .16, 2.50, -.08 + Math.sin(angle) * .16);
+    }
+    shelfLabel("ANEMOMETER", -.18, 2.03);
+  }
+
+  function makeBookPedestal(x, z) {
+    markFixture(galleryFixtures, x, z, 1.12, .92);
+    const book = (w, d, y, cover) => {
+      box(w, .13, d, x, y, z, cover);
+      box(w - .08, .055, d - .08, x, y + .012, z, 0xe7dcc2);
+      box(w, .018, d, x, y + .068, z, cover);
+    };
+    book(1.02, .68, .075, 0x7b4039);
+    book(.90, .62, .235, 0x52614e);
+    book(.98, .65, .395, 0x4a5368);
+    book(.82, .58, .555, 0x8d6845);
+    book(.94, .62, .715, 0x43526a);
+    book(.78, .54, .875, 0x7b4039);
+  }
+
+  function makeSunshineRecorder(x, z) {
+    makeBookPedestal(x, z);
+
+    cylinder(.035, .05, .22, 0xb89856).position.set(x, 1.04, z);
+    const cradle = addMesh(new THREE.TorusGeometry(.23, .018, 8, 28), 0xb89856, roomGroup, true);
+    cradle.position.set(x, 1.33, z);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(.18, 18, 14),
+      new THREE.MeshPhysicalMaterial({ color: 0xc9e8f1, emissive: 0x8dc8e8, emissiveIntensity: .48,
+        transparent: true, opacity: .68, roughness: .08, metalness: 0 }));
+    orb.position.set(x, 1.34, z);
+    roomGroup.add(orb);
+    const recorderGlow = new THREE.PointLight(0xc9e8ff, .32, 2.2, 2);
+    recorderGlow.position.set(x, 1.34, z);
+    roomGroup.add(recorderGlow);
+
+    const cardHolder = box(.34, .035, .22, x, 1.08, z - .26, 0xc6a968);
+    cardHolder.rotation.x = -.12;
+  }
+
+  function makeSatellitePedestal(x, z) {
+    makeBookPedestal(x, z);
+    const satellite = new THREE.Group();
+    satellite.position.set(x, 1.18, z);
+    roomGroup.add(satellite);
+    const satelliteBody = box(.46, .32, .42, 0, 0, 0, 0xc6a968, satellite);
+    satelliteBody.rotation.y = -.16;
+    satelliteBody.material.emissive.set(0x765c2e);
+    satelliteBody.material.emissiveIntensity = .22;
+    const satelliteGlow = new THREE.PointLight(0xb9dfff, .34, 2.8, 2);
+    satellite.add(satelliteGlow);
+    for (const side of [-1, 1]) {
+      box(.26, .06, .12, side * .34, 0, 0, 0xb89856, satellite);
+      const solarPanel = box(.72, .38, .09, side * .70, 0, 0, 0x315f86, satellite);
+      solarPanel.material.emissive.set(0x397ca8);
+      solarPanel.material.emissiveIntensity = .18;
+      for (let line = -1; line <= 1; line++) {
+        box(.72, .014, .014, side * .70, line * .095, 0, 0x91b4c6, satellite);
+      }
+    }
+    const antenna = cylinder(.02, .02, .36, 0xe5e8df, satellite);
+    antenna.position.set(.25, .22, 0);
+    antenna.rotation.z = -.72;
+    galleryAnimations.push((time) => {
+      satellite.position.set(x + Math.cos(time * .7) * .10,
+        1.18 + Math.sin(time * 1.25) * .045, z + Math.sin(time * .7) * .08);
+      satellite.rotation.y = Math.sin(time * .55) * .28;
+      satellite.rotation.z = Math.sin(time * .8) * .08;
     });
   }
 
@@ -1262,6 +1505,35 @@ function createGallery(THREE) {
     addWingViewpoint(wing, item, side * (width / 2 - 1.25), z, wing.side * side > 0 ? 0 : Math.PI);
   }
 
+  function freestandingPhotoPanel(frontItems, backItems, z, look) {
+    const panel = new THREE.Group();
+    panel.position.set(0, 0, z);
+    roomGroup.add(panel);
+
+    box(3.45, 3.42, .09, 0, 1.94, 0, look.wall, panel);
+    for (const x of [-1.70, 1.70]) box(.055, 3.42, .11, x, 1.94, 0, look.trim, panel);
+    for (const x of [-1.48, 1.48]) {
+      box(.075, .48, .11, x, .24, 0, look.trim, panel);
+      box(.32, .085, .78, x, .045, 0, walnut, panel);
+    }
+    markFixture(galleryFixtures, 0, z, 3.55, .84);
+
+    for (const [faceItems, side] of [[frontItems, 1], [backItems, -1]]) {
+      faceItems.forEach((item, slot) => {
+        const stacked = faceItems.length > 1;
+        const artworkY = stacked ? (slot ? 1.35 : 3.0) : 2.04;
+        const artworkHeight = stacked ? .58 : 1.60;
+        const mount = new THREE.Group();
+        mount.position.set(0, artworkY, side * .081);
+        mount.rotation.y = side < 0 ? Math.PI : 0;
+        panel.add(mount);
+        frameExhibit(item, mount, 2.50, artworkHeight, look.trim, stacked ? .06 : .19);
+        pictureWash(mount, 2.50, artworkHeight, look.beam, true);
+
+      });
+    }
+  }
+
   function editorialDetails(hero, z, look) {
     const group = displayMount(0, 1.29, z + .305, 0);
     const names = ["Upper detail", "Center detail", "Lower detail"];
@@ -1275,9 +1547,95 @@ function createGallery(THREE) {
     }
   }
 
+  function photographyEntrancePlaque(room) {
+    const description = document.createElement("canvas");
+    description.width = 900;
+    description.height = 600;
+    const pen = description.getContext("2d");
+    pen.fillStyle = "#212722";
+    pen.fillRect(0, 0, description.width, description.height);
+    pen.strokeStyle = "#b89856";
+    pen.lineWidth = 5;
+    pen.strokeRect(10, 10, description.width - 20, description.height - 20);
+    pen.textBaseline = "top";
+    pen.fillStyle = "#f5e7c8";
+    pen.font = "bold 42px Georgia";
+    pen.fillText(room.descriptionTitle ?? room.name, 38, 30);
+    pen.fillStyle = "#e5dece";
+    pen.font = "22px system-ui";
+    let top = 104;
+    for (const paragraph of room.description.split(/\n\s*\n/)) {
+      let line = "";
+      for (const word of paragraph.split(/\s+/)) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (line && pen.measureText(candidate).width > 820) {
+          pen.fillText(line, 38, top);
+          top += 32;
+          line = word;
+        } else {
+          line = candidate;
+        }
+      }
+      if (line) pen.fillText(line, 38, top);
+      top += 44;
+    }
+    const sign = addMesh(new THREE.PlaneGeometry(2.0, 1.34), 0xffffff, roomGroup);
+    const descriptionTexture = new THREE.CanvasTexture(description);
+    descriptionTexture.colorSpace = THREE.SRGBColorSpace;
+    sign.material.map = descriptionTexture;
+    sign.material.color.set(0xffffff);
+    sign.material.needsUpdate = true;
+    sign.position.set(-3.9, 1.67, -.16);
+    sign.rotation.y = Math.PI;
+
+    const instrumentHeader = label("Meteorological Instruments", 1.74, .28, roomGroup, 32);
+    instrumentHeader.position.set(3.9, 3.48, -.16);
+    instrumentHeader.rotation.y = Math.PI;
+  }
+
+  function photographyTelescope(x, z) {
+    markFixture(galleryFixtures, x, z, .92, .82);
+    const brass = 0xb89856;
+    const feet = [
+      [-.48, .09, .30], [.48, .09, .30], [0, .09, -.48],
+    ];
+    const pivot = new THREE.Vector3(x, 1.43, z);
+    for (const [dx, y, dz] of feet) {
+      const foot = new THREE.Vector3(x + dx, y, z + dz);
+      const span = new THREE.Vector3().subVectors(pivot, foot);
+      const leg = cylinder(.025, .038, span.length(), 0x44372c);
+      leg.position.copy(foot).add(pivot).multiplyScalar(.5);
+      leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), span.normalize());
+    }
+    cylinder(.12, .14, .20, brass).position.set(x, 1.43, z);
+
+    const scope = new THREE.Group();
+    scope.position.set(x, 1.79, z - .18);
+    scope.rotation.x = -1.05;
+    roomGroup.add(scope);
+    const tube = cylinder(.105, .135, .88, 0x33475a, scope);
+    tube.position.y = .02;
+    const frontRim = cylinder(.16, .16, .07, brass, scope);
+    frontRim.position.y = .44;
+    const objective = cylinder(.125, .125, .016, 0x9bc8d8, scope);
+    objective.position.y = .485;
+    const eyepiece = cylinder(.065, .075, .20, brass, scope);
+    eyepiece.position.y = -.52;
+    const finder = cylinder(.025, .035, .38, brass, scope);
+    finder.position.set(.18, .08, 0);
+    finder.rotation.z = -.18;
+    const finderLens = cylinder(.035, .035, .015, 0x9bc8d8, scope);
+    finderLens.position.set(.18, -.12, 0);
+    box(.34, .045, .24, x, 1.37, z, 0x44372c);
+  }
+
   function displayGallery(wing, room, look) {
     const items = room.items;
-    const hero = items[0];
+    const requestedPanelItems = items.filter(item => item.display === "panel");
+    const panelItems = wing.layout === "photo" ? requestedPanelItems.slice(0, 8) : [];
+    const wallItems = items.filter(item => item.display !== "panel")
+      .concat(requestedPanelItems.slice(8));
+    const hero = wallItems[0];
     const z = -depth;
     const back = displayMount(0, 2.44, z + .28, 0);
     box(width, height, .22, 0, height / 2, z, look.wall);
@@ -1289,7 +1647,13 @@ function createGallery(THREE) {
     const name = label(room.name, 4.54, .402, roomGroup, 54);
     name.position.set(0, 4.42, z + .25);
     makeGalleryFurniture(wing, room, look);
-    if (!hero) return;
+    if (wing.layout === "photo" && room.description) {
+      photographyEntrancePlaque(room);
+      planter(-2.08, -.48);
+      planter(2.45, -.60);
+      photographyTelescope(-(width / 2 - 1.1), -1.17);
+    }
+    if (!hero && !panelItems.length) return;
 
     if (room.id === "rs-maps") {
       const boardColor = 0x936d4d;
@@ -1331,21 +1695,50 @@ function createGallery(THREE) {
     box(poster ? 2.60 : 1.77, .055, .13, 0, 1.56, .012, look.beam, back, false);
     pictureWash(back, 6.2, 3.86, look.beam);
     if (wing.layout === "spotlight") editorialDetails(hero, z, look);
+    if (hero) {
+      if (wing.layout === "spotlight") back.position.y = 2.82;
+      frameExhibit(hero, back, poster ? 6.20 : 5.56, poster ? 2.89 : 2.50, look.trim);
+      box(poster ? 2.60 : 1.77, .055, .13, 0, 1.56, .012, look.beam, back, false);
+      pictureWash(back, 6.2, 3.86, look.beam);
+      if (wing.layout === "spotlight") editorialDetails(hero, z, look);
+    }
 
-    const boardCount = wing.layout === "poster" ? Math.min(3, items.length - 1) : 0;
+    if (wing.layout === "photo" && panelItems.length) {
+      const panelFaces = [[[], []], [[], []]];
+      panelItems.forEach((item, index) => {
+        const face = index % 4;
+        panelFaces[Math.floor(face / 2)][face % 2][Math.floor(index / 4)] = item;
+      });
+      for (let i = 0; i < 2; i++) {
+        freestandingPhotoPanel(panelFaces[i][0], panelFaces[i][1], i ? -12.0 : -6.2, look);
+      }
+    }
+
+    const boardCount = wing.layout === "poster" ? Math.min(3, wallItems.length - 1) : 0;
     for (let i = 0; i < boardCount; i++) {
       const boardX = i % 2 ? -2.10 : 2.10;
       const boardZ = -5.65 - 3.62 * i;
       posterBoard(items[i+1], boardX, boardZ);
       addWingViewpoint(wing, items[i+1], boardX, boardZ + 1.22, wing.side * Math.PI / 2);
+      posterBoard(wallItems[i+1], i % 2 ? -2.10 : 2.10, -5.65 - 3.62 * i);
     }
-    const sideItems = items.slice(1 + boardCount);
+    const sideItems = wallItems.slice(1 + boardCount);
     const groupedPlots = wing.layout === "plots";
     const pairSpan = Math.ceil(sideItems.length / 2);
     sideItems.forEach((item, i) => {
       const lane = groupedPlots ? i % pairSpan : Math.floor(i / 2);
       const side = (groupedPlots ? i >= pairSpan : i % 2) ? 1 : -1;
       wallExhibit(wing, item, side, -3.78 - lane * look.spacing, wing.layout, i, look);
+    const remainingWallItems = sideItems.slice(Math.min(room.freestandingCount || 0, sideItems.length));
+    const pairSpan = Math.ceil(remainingWallItems.length / 2);
+    remainingWallItems.forEach((item, i) => {
+      const spreadFreedWall = Boolean(room.freestandingCount) && remainingWallItems.length > 1;
+      const lane = spreadFreedWall
+        ? i / (remainingWallItems.length - 1) * (depth - 7.4)
+        : item.wall === "right" ? i : groupedPlots ? i % pairSpan : Math.floor(i / 2);
+      const side = (item.wall === "right" || (groupedPlots ? i >= pairSpan : i % 2)) ? 1 : -1;
+      const z = spreadFreedWall ? -3.7 - lane : -3.78 - lane * look.spacing;
+      wallExhibit(item, side, z, wing.layout, i, look, spreadFreedWall);
     });
   }
 
@@ -4436,6 +4829,7 @@ function createGallery(THREE) {
   setTimeOfDay("night");
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), .04);
+    for (const update of galleryAnimations) update(clock.elapsedTime);
     if (!modalOpen()) {
       const turn = Number(keys.has("ArrowLeft")) - Number(keys.has("ArrowRight"));
       const tilt = Number(keys.has("ArrowUp")) - Number(keys.has("ArrowDown"));
