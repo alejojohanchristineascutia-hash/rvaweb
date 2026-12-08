@@ -273,6 +273,7 @@ byId("directory-button").disabled = false;
 try {
   const THREE = await import("./vendor/three.module.min.js");
   engine = createGallery(THREE);
+  byId("graphics-option").hidden = false;
   byId("lobby-button").hidden = false;
   byId("map-button").hidden = false;
   byId("sound-toggle").hidden = false;
@@ -305,7 +306,6 @@ function createGallery(THREE) {
   const constrainedDevice = touch || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
     (navigator.deviceMemory && navigator.deviceMemory <= 4);
   const renderer = new THREE.WebGLRenderer({ antialias: !constrainedDevice, powerPreference: "low-power" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, constrainedDevice ? 1 : 1.25));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
@@ -332,8 +332,15 @@ function createGallery(THREE) {
   ray.far = 7;
   const center = new THREE.Vector2();
   const pointer = new THREE.Vector2();
+  const viewFrustum = new THREE.Frustum();
+  const viewProjection = new THREE.Matrix4();
+  const animationBounds = new THREE.Sphere();
   const textures = new THREE.TextureLoader();
   const exhibitTextures = new Map();
+  let pendingExhibitTextures = 0;
+  let nextTextureStart = 0;
+  const lowGraphics = byId("low-graphics");
+  let nextFrame = 0;
   const clock = new THREE.Clock();
   const width = 12.25;
   const height = 5.35;
@@ -344,6 +351,7 @@ function createGallery(THREE) {
   const columnRows = [-12.30, -.25, 12.3];
   const lobbyVisitors = [];
   const galleryAnimations = [];
+  const staticBatchMeshes = [];
   let performanceTV;
   const wings = rooms.map((room, index) => {
     const panelCount = room.placement.layout === "photo"
@@ -368,12 +376,53 @@ function createGallery(THREE) {
 
   function resize() {
     const { innerWidth, innerHeight } = window;
+    const normalRatio = Math.min(window.devicePixelRatio, constrainedDevice ? 1 : 1.25);
+    renderer.setPixelRatio(lowGraphics.checked ? Math.min(normalRatio, .75) : normalRatio);
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   }
   window.addEventListener("resize", resize);
+  lowGraphics.addEventListener("change", resize);
   resize();
+
+  function inView(x, y, z, radius) {
+    animationBounds.center.set(x, y, z);
+    animationBounds.radius = radius;
+    return viewFrustum.intersectsSphere(animationBounds);
+  }
+
+  function buildStaticBatches() {
+    scene.updateMatrixWorld(true);
+    const batches = new Map();
+    const position = new THREE.Vector3();
+    for (const mesh of staticBatchMeshes) {
+      const { geometry, material } = mesh;
+      position.setFromMatrixPosition(mesh.matrixWorld);
+      // Keep each batch local so Three.js can still frustum-cull distant sectors.
+      const sector = [Math.floor(position.x / 24), Math.floor(position.z / 24)];
+      const key = JSON.stringify([
+        sector, geometry.type, geometry.parameters, material.color.getHex(), material.side,
+        mesh.castShadow, mesh.receiveShadow,
+      ], (_, value) => typeof value === "number" ? Number(value.toFixed(12)) : value);
+      if (!batches.has(key)) batches.set(key, []);
+      batches.get(key).push(mesh);
+    }
+    for (const meshes of batches.values()) {
+      if (meshes.length < 2) continue;
+      const [first] = meshes;
+      const batch = new THREE.InstancedMesh(first.geometry, first.material, meshes.length);
+      batch.castShadow = first.castShadow;
+      batch.receiveShadow = first.receiveShadow;
+      meshes.forEach((mesh, index) => {
+        batch.setMatrixAt(index, mesh.matrixWorld);
+        mesh.removeFromParent();
+      });
+      batch.computeBoundingSphere();
+      scene.add(batch);
+    }
+    staticBatchMeshes.length = 0;
+  }
 
   function addMesh(geometry, color, parent = roomGroup, lit = false) {
     const material = lit
@@ -576,13 +625,20 @@ function createGallery(THREE) {
 
   function queueExhibitTexture(mesh, url) {
     mesh.material.toneMapped = false;
-    textureQueue.push(() => getExhibitTexture(url).then(texture => {
-      mesh.material.map = texture;
-      mesh.material.color.set(0xffffff);
-      mesh.material.needsUpdate = true;
+    textureQueue.push({ mesh, url, material: mesh.material });
+  }
+
+  function loadExhibitTexture({ material, url }) {
+    pendingExhibitTextures++;
+    getExhibitTexture(url).then(texture => {
+      material.map = texture;
+      material.color.set(0xffffff);
+      material.needsUpdate = true;
     }).catch(() => {
-      mesh.material.color.set(0x897562);
-    }));
+      material.color.set(0x897562);
+    }).finally(() => {
+      pendingExhibitTextures--;
+    });
   }
 
   function getExhibitTexture(url) {
@@ -602,6 +658,9 @@ function createGallery(THREE) {
       texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
       texture.needsUpdate = true;
       return texture;
+    }).catch(error => {
+      exhibitTextures.delete(url);
+      throw error;
     });
     exhibitTextures.set(url,pending);
     return pending;
@@ -1380,9 +1439,12 @@ function createGallery(THREE) {
     };
     const newsletterDisplay = (issue, x, z, index) => {
       const sculpture = createNewsletterDisplay({ THREE, parent: roomGroup, issue, x, z, index,
-        queueTexture: queueExhibitTexture, registerTarget: object => targets.push(object), onOpen: openNewsletter });
-      const plaque = label(`${String(index + 1).padStart(2, "0")}  ·  OPEN & FLIP`, 2.35, .22, sculpture, 35);
-      plaque.position.set(0, 1.24, .56);
+        queueTexture: queueExhibitTexture, loadTexture: getExhibitTexture,
+        registerTarget: object => targets.push(object), registerAnimation: update => galleryAnimations.push(update),
+        reduceMotion: () => reduceMotion.matches, onOpen: openNewsletter });
+      const controls = label(touch ? "TAP PAGES · TAP FRAME TO READ" : "CLICK PAGES · E TO OPEN READER",
+        2.35, .22, sculpture, 33);
+      controls.position.set(0, 3.20, .045);
       newsletterPlaque({ title: issue.title, author: issue.author, newsletterId: issue.id }, sculpture, 2.55, .96);
       markFixture(galleryFixtures, x, z, 3.25, 2.75);
       return sculpture;
@@ -1531,7 +1593,9 @@ function createGallery(THREE) {
     const antenna = cylinder(.02, .02, .36, 0xe5e8df, satellite);
     antenna.position.set(.25, .22, 0);
     antenna.rotation.z = -.72;
+    const anchor = satellite.getWorldPosition(new THREE.Vector3());
     galleryAnimations.push((time) => {
+      if (!inView(anchor.x, anchor.y, anchor.z, 2)) return;
       satellite.position.set(x + Math.cos(time * .7) * .10,
         1.18 + Math.sin(time * 1.25) * .045, z + Math.sin(time * .7) * .08);
       satellite.rotation.y = Math.sin(time * .55) * .28;
@@ -1874,9 +1938,39 @@ function createGallery(THREE) {
     });
   }
 
-  function activateWing(wing) {
+  const texturePosition = new THREE.Vector3();
+  let tourTextureWing;
+
+  function streamWingTextures(now) {
+    if (pendingExhibitTextures >= (lowGraphics.checked ? 1 : 2) || now < nextTextureStart) return;
+    const player = camera.position;
+    const activeWing = wings[currentRoom];
+    let wing = activeWing?.textureQueue.length ? activeWing : undefined;
+    if (!wing) {
+      // The doorway is at the wing origin. Look ahead only on the visitor's floor.
+      let closestDoor = 7 ** 2;
+      for (const candidate of wings) {
+        if (!candidate.textureQueue.length || Math.abs(player.y - (candidate.floor * upperY + 1.67)) > 2.2) continue;
+        const distance = (player.x - candidate.side * hallX) ** 2 + (player.z - candidate.z) ** 2;
+        if (distance >= closestDoor) continue;
+        closestDoor = distance;
+        wing = candidate;
+      }
+      wing ??= tourTextureWing?.textureQueue.length ? tourTextureWing : undefined;
+    }
     if (!wing) return;
-    while (wing.textureQueue.length) wing.textureQueue.shift()();
+    let nearest = 0;
+    let distance = Infinity;
+    wing.textureQueue.forEach(({ mesh }, index) => {
+      const candidate = player.distanceToSquared(mesh.getWorldPosition(texturePosition));
+      if (candidate < distance) {
+        nearest = index;
+        distance = candidate;
+      }
+    });
+    const [entry] = wing.textureQueue.splice(nearest, 1);
+    nextTextureStart = now + 100;
+    loadExhibitTexture(entry);
   }
 
   function randomStream(seed) {
@@ -2173,6 +2267,7 @@ function createGallery(THREE) {
     cylinder(.239, .246, .072, iron, post).position.y = 3.417;
     cylinder(.103, .255, .177, iron, post).position.y = 3.526;
     addMesh(new THREE.SphereGeometry(.071, 9, 6), trim, post, true).position.y = 3.65;
+    staticBatchMeshes.push(...post.children.filter(mesh => mesh !== glass));
     glow(post, 0xffb764, 0, 3.26, 0, 2.20, .31);
 
     const pool = addMesh(new THREE.PlaneGeometry(6.1, 6.1), 0xffffff, parent);
@@ -2391,6 +2486,7 @@ function createGallery(THREE) {
     const trunk = cylinder(.13, .29, palm ? 5.1 : 3.6, 0x695942, group);
     trunk.position.y = palm ? 2.54 : 1.8;
     trunk.castShadow = true;
+    staticBatchMeshes.push(trunk);
     if (palm) {
       for (let i = 0; i < 8; i++) {
         const a = i * Math.PI / 4;
@@ -2411,6 +2507,7 @@ function createGallery(THREE) {
         crown.scale.set(1.51 + .41 * rng(), 1.09 + .49 * rng(), 1.43 + .45 * rng());
         crown.rotation.set(rng(), rng() * 4, rng());
         crown.castShadow = i % 3 === 0;
+        staticBatchMeshes.push(crown);
       }
     }
     parkBlocks.push({ x, z, rx: .50 * scale, rz: .50 * scale });
@@ -2984,10 +3081,11 @@ function createGallery(THREE) {
   }
 
   function animatePark(dt) {
-    if (!reduceMotion.matches) worldTime += dt;
     animateAnimals(dt);
     parolTime += dt;
     for (const { group, baseX, baseY, baseZ, phase, rate, heading, reach } of lanterns) {
+      group.visible = inView(baseX, baseY, baseZ, reach + 3);
+      if (!group.visible) continue;
       const drift = parolTime * rate + phase;
       const along = Math.sin(drift) * reach;
       const across = Math.sin(drift * .67 + heading) * reach * .25;
@@ -3005,8 +3103,8 @@ function createGallery(THREE) {
     }
     if (water) water.material.uniforms.time.value = worldTime;
     for (const { x, z, jet, drops } of poolRings) {
-      jet.visible = fountainOn;
-      if (!fountainOn) continue;
+      jet.visible = fountainOn && inView(x, jet.position.y + 1.4, z, 2.5);
+      if (!jet.visible) continue;
       const positions = jet.geometry.attributes.position;
       drops.forEach(({ angle, phase, radius }, i) => {
         const t = (worldTime * .72 + phase) % 1;
@@ -3332,7 +3430,7 @@ function createGallery(THREE) {
     docent.onWaypoint = (index) => {
       if (index === 9) {
         const mapWing = wings.find(wing => rooms[wing.index].name === "RS Maps");
-        activateWing(mapWing);
+        tourTextureWing = mapWing;
         byId("tour-status").textContent = "Tour · Explore the exhibits in RS Maps.";
       }
       if (index === 11) {
@@ -3887,8 +3985,9 @@ function createGallery(THREE) {
   }
 
   function animateFestival(dt) {
-    animateVisitors(dt, festivalCrowd, true);
-    if (!reduceMotion.matches) {
+    const festivalVisible = inView(0, 2.5, 33, 34);
+    if (festivalVisible) animateVisitors(dt, festivalCrowd, true);
+    if (festivalVisible && !reduceMotion.matches) {
       for(const actor of festivalCrowd) {
         if(actor.balloon) {
           actor.balloon.rotation.z=.10*Math.sin(worldTime*4+actor.phase);
@@ -4314,8 +4413,9 @@ function createGallery(THREE) {
       const count = Math.max(1, Math.round(length / .54));
       for (let i = 0; i <= count; i++) {
         const t = i / count;
-        box(.052, height, .052, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t + height / 2,
+        const post = box(.052, height, .052, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t + height / 2,
           z1 + (z2 - z1) * t, dark);
+        staticBatchMeshes.push(post);
       }
       const start = new THREE.Vector3(x1, y1 + height, z1);
       const end = new THREE.Vector3(x2, y2 + height, z2);
@@ -4512,7 +4612,6 @@ function createGallery(THREE) {
       updateProgress();
     }
     syncGalleryLighting(place.wing);
-    activateWing(place.wing);
   }
 
   function loadRoom(index) {
@@ -4708,7 +4807,7 @@ function createGallery(THREE) {
   let drag;
   canvas.addEventListener("pointerdown", (event) => {
     if (document.pointerLockElement === canvas) {
-      if (event.button === 0 && aimed) aimed.activate();
+      if (event.button === 0 && !modalOpen()) hitInteraction(center)?.activate();
       return;
     }
     if (event.button !== 0 || drag || modalOpen()) return;
@@ -4757,7 +4856,10 @@ function createGallery(THREE) {
       keys.add(event.code);
     }
     if (event.code === "KeyM" && entered && !event.repeat) setSound(!soundEnabled);
-    if (event.code === "KeyE" && aimed && !event.repeat) aimed.activate();
+    if (event.code === "KeyE" && !event.repeat) {
+      const selected = hitInteraction(center);
+      (selected?.keyboardActivate ?? selected?.activate)?.();
+    }
   });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   window.addEventListener("blur", () => { keys.clear(); stopControls(); });
@@ -4773,8 +4875,6 @@ function createGallery(THREE) {
   byId("touch-open").addEventListener("click", () => aimed?.activate());
 
   function hitInteraction(position) {
-    if (performance.now() < nextInteractionCheck) return aimed;
-    nextInteractionCheck = performance.now() + 120;
     ray.setFromCamera(position, camera);
     const wing = wings[currentRoom];
     const targetsHere = wing ? [...wing.targets, ...siteObjects] : siteObjects;
@@ -5001,23 +5101,39 @@ function createGallery(THREE) {
   camera.position.set(0, groundLevel(0,47.25) + 1.67, 47.25);
   pitch = .065;
   setTimeOfDay("night");
-  renderer.setAnimationLoop(() => {
+  buildStaticBatches();
+  renderer.setAnimationLoop(now => {
+    if (!entered || document.hidden) return;
+    if (lowGraphics.checked) {
+      if (now + .5 < nextFrame) return;
+      if (now - nextFrame > 100) nextFrame = now;
+      nextFrame += 1000 / 30;
+    }
     const dt = Math.min(clock.getDelta(), .04);
-    for (const update of galleryAnimations) update(clock.elapsedTime);
+    if (!reduceMotion.matches) worldTime += dt;
     if (!modalOpen()) {
       const turn = Number(keys.has("ArrowLeft")) - Number(keys.has("ArrowRight"));
       const tilt = Number(keys.has("ArrowUp")) - Number(keys.has("ArrowDown"));
       look(-turn * dt * 650, -tilt * dt * 550);
       walk(dt);
       updateRoute();
-      animateVisitors(dt, lobbyVisitors, true);
-      animateVisitors(dt, gardenVisitors, true);
+    }
+    camera.rotation.set(pitch, yaw, 0);
+    camera.updateMatrixWorld();
+    viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    streamWingTextures(now);
+    for (const update of galleryAnimations) update(clock.elapsedTime);
+    if (!modalOpen()) {
+      if (inView(0, 2, 0, 25)) animateVisitors(dt, lobbyVisitors, true);
+      if (inView(0, 2, -34, 47)) animateVisitors(dt, gardenVisitors, true);
       for (const wing of wings) {
-        if (wing.index === currentRoom || Math.hypot(camera.position.x - wing.side * hallX,
-            camera.position.z - wing.z) < 12.4) animateVisitors(dt, wing.visitors, true);
+        if (wing.index === currentRoom || (Math.hypot(camera.position.x - wing.side * hallX,
+            camera.position.z - wing.z) < 12.4 &&
+            inView(wing.side * (hallX + wing.depth / 2), wing.floor * upperY + 2.5, wing.z, wing.depth / 2 + 5))) {
+          animateVisitors(dt, wing.visitors, true);
+        }
       }
-      if (camera.position.y < upperY / 2) animateVisitors(dt, firstFloorRoamers, true);
-      else animateVisitors(dt, secondFloorRoamers, true);
+      animateVisitors(dt, camera.position.y < upperY / 2 ? firstFloorRoamers : secondFloorRoamers, true);
     }
     animateLighting();
     animatePark(dt);
@@ -5030,12 +5146,11 @@ function createGallery(THREE) {
         visitor.group.visible = floor === visibleFloor;
       }
     }
-    camera.rotation.set(pitch, yaw, 0);
-    camera.updateMatrixWorld();
-    const next = hitInteraction(center);
-    if (next !== aimed || (aimed && !prompt.textContent) || (!aimed && prompt.textContent)) {
-      aimed = next;
-      prompt.textContent = aimed ? (touch ? "" : "E · ") + aimed.title : "";
+    if (now >= nextInteractionCheck) {
+      aimed = hitInteraction(center);
+      const hint = aimed ? aimed.prompt ?? ((touch ? "" : "E · ") + aimed.title) : "";
+      if (prompt.textContent !== hint) prompt.textContent = hint;
+      nextInteractionCheck = now + 120;
     }
     renderer.render(scene, camera);
   });
