@@ -4636,7 +4636,7 @@ function createGallery(THREE) {
     const spawns = {
       "front-plaza": { x: 0, z: 44, surface: "plaza" },
       "rear-garden": { x: 0, z: -22.6, surface: "garden" },
-      "id2026": { x: sculptureLocation.x, z: sculptureLocation.z + 9.4, surface: "garden" },
+      "garden-sculpture": { x: sculptureLocation.x, z: sculptureLocation.z + 9.4, surface: "garden" },
       "garden-exhibits": { ...gardenExhibits, surface: "garden" },
       "garden-credits": { x: exhibitWall.creditsX, z: exhibitWall.z + 3.7, surface: "garden" },
       "garden-instruments": { x: exhibitWall.instrumentsX, z: exhibitWall.z + 4.55, surface: "garden" },
