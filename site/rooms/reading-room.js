@@ -3,6 +3,7 @@ import { newsletterIssues } from "./newsletter-catalog.js";
 export default {
   id: "reading-room",
   name: "RVA Moment and Reading Room",
+  entranceDescription: "Class photographs, performance clips\nand a quiet place to read.",
   placement: { floor: 1, side: 1, z: 7.25, layout: "reading" },
   minDepth: 24,
   performanceVideo: "./media/class-performances.mp4",

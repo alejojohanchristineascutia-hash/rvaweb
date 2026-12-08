@@ -1,8 +1,10 @@
+import { bookSpreads } from "./newsletter-reader.js";
 import { newsletterPage } from "./rooms/newsletter-catalog.js";
 
 // Oversized, spiral-bound newsletter sculptures.
 export function createNewsletterDisplay({
-  THREE, parent, issue, x, z, index, queueTexture, loadTexture, registerTarget, registerAnimation, reduceMotion, onOpen,
+  THREE, parent, issue, x, z, index, queueTexture, loadTexture, registerTarget, registerAnimation, reduceMotion,
+  touch = false, onOpen,
 }) {
   const group = new THREE.Group();
   group.name = `Newsletter ${index + 1}: ${issue.id}`;
@@ -22,7 +24,7 @@ export function createNewsletterDisplay({
     object.position.set(px, py, pz);
     return object;
   }
-  const activate = () => onOpen(issue.id);
+  const activate = () => onOpen(issue.id, turn?.next ?? spread, syncSpread);
   function interactive(object, title, click = activate) {
     object.userData.interaction = { title, activate: click, keyboardActivate: activate, prompt: title };
     object.userData.newsletterId = issue.id;
@@ -44,15 +46,15 @@ export function createNewsletterDisplay({
   group.add(book);
   const pageW = 1.055, pageH = 1.49;
   const wide = issue.aspect > 1;
-  const spreadCount = wide ? issue.pageCount : Math.ceil(issue.pageCount / 2);
+  const spreads = bookSpreads(issue);
   const pages = [];
   let spread = 0;
-  let loading = false;
+  let pending;
   let turn;
 
   function pageURL(spreadIndex, side) {
-    const page = wide ? spreadIndex + 1 : spreadIndex * 2 + (side < 0 ? 1 : 2);
-    return page <= issue.pageCount ? newsletterPage(issue, page).href : undefined;
+    const leaf = spreads[spreadIndex][side < 0 ? "left" : "right"];
+    return leaf ? newsletterPage(issue, leaf.page).href : undefined;
   }
 
   function paint(page, texture) {
@@ -78,23 +80,42 @@ export function createNewsletterDisplay({
   back.material.side = THREE.BackSide;
   for (const face of [front, back]) face.material.toneMapped = false;
 
-  async function flip(side) {
-    const next = spread + side;
-    if (loading || turn || next < 0 || next >= spreadCount) return;
-    loading = true;
+  function clearTurn() {
+    turn = undefined;
+    turningLeaf.visible = false;
+    paint(front);
+    paint(back);
+  }
+
+  function flip(side) {
+    if (!pending && !turn) return showSpread(spread + side, side);
+  }
+
+  function syncSpread(next) {
+    if (next !== (turn?.next ?? spread) || pending) return showSpread(next);
+  }
+
+  async function showSpread(next, side = 0) {
+    if (next < 0 || next >= spreads.length) return;
+    const request = Symbol();
+    pending = request;
     try {
-      const source = pageURL(spread, side);
+      const animate = side && !reduceMotion();
+      const source = animate ? pageURL(spread, side) : undefined;
       const [outgoing, ...textures] = await Promise.all([source, pageURL(next, -1), pageURL(next, 1)]
         .map(url => url ? loadTexture(url) : undefined));
+      if (pending !== request) return;
       const from = side > 0 ? 1 : 0;
       const to = 1 - from;
       // Detach the initial queued materials so a late texture cannot overwrite a turned page.
-      if (pages[from].material === firstMaterials[from]) pages[from].material = firstMaterials[from].clone();
-      if (pages[to].material === firstMaterials[to]) pages[to].material = firstMaterials[to].clone();
+      pages.forEach((page, index) => {
+        if (page.material === firstMaterials[index]) page.material = firstMaterials[index].clone();
+      });
       paint(pages[from], textures[from]);
-      if (reduceMotion()) {
+      if (!animate) {
         paint(pages[to], textures[to]);
         spread = next;
+        clearTurn();
         return;
       }
       front.position.set(side * .59, 0, .043);
@@ -109,7 +130,7 @@ export function createNewsletterDisplay({
     } catch {
       // Keep the current spread so the visitor can retry the turn.
     } finally {
-      loading = false;
+      if (pending === request) pending = undefined;
     }
   }
 
@@ -127,8 +148,10 @@ export function createNewsletterDisplay({
     pages.push(page);
     const url = pageURL(0, side);
     if (url) queueTexture(page, url);
-    interactive(page, `Click or tap · ${side < 0 ? "Previous page" : "Next page"}`, () => flip(side));
-    interactive(frame, "Click, tap or E · Open reader");
+    const direction = side < 0 ? "Previous" : "Next";
+    interactive(page, touch ? `Tap · ${direction} page` : `Click · ${direction} page · E opens reader`,
+      () => flip(side));
+    interactive(frame, touch ? "Tap frame to open reader" : "Click frame or press E to open reader");
   }
   const firstMaterials = pages.map(page => page.material);
   registerAnimation(time => {
@@ -140,10 +163,7 @@ export function createNewsletterDisplay({
     if (progress < 1) return;
     paint(turn.destination, turn.texture);
     spread = turn.next;
-    turn = undefined;
-    turningLeaf.visible = false;
-    paint(front);
-    paint(back);
+    clearTurn();
   });
   // Brass wire loops sit in front of the center gutter like the reference sculpture.
   for (let i = 0; i < 9; i++) {
