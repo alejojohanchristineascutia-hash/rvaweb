@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GEC 22.4-READING VISUAL ARTS · from physical to digital</title>
+<title>Beyond the Clouds</title>
 <link rel="stylesheet" href="./museum.css">
 </head>
 <body>
 <main id="view" aria-label="First-person 3D gallery"></main>
 <header class="hud">
-  <div><h1 id="title">3D Museum</h1><p id="progress"></p></div>
+  <div><h1 id="title">Beyond the Clouds</h1><p id="progress"></p></div>
   <nav aria-label="Museum navigation">
     <select id="time-of-day" aria-label="Time of day" hidden>
       <option value="day">Day</option>
@@ -68,10 +68,9 @@
 <footer id="guide"></footer>
 <dialog id="welcome" aria-labelledby="welcome-title" open>
   <div class="opening-content">
-    <div class="opening-ornament" aria-hidden="true"><i></i><b></b><i></i></div>
-    <p class="opening-course">GEC 22.4-READING VISUAL ARTS</p>
-    <h1 id="welcome-title">“from physical to digital”</h1>
-    <p class="opening-credit">online arts exhibition by <strong>BS-Meteorology-4</strong></p>
+    <div class="opening-ornament" aria-hidden="true"><span></span></div>
+    <h1 id="welcome-title">Beyond the Clouds</h1>
+    <p id="welcome-subtitle" class="opening-credit">ID 2026 - BS Meteorology 4 RVA Museum</p>
     <button id="enter" disabled>Enter exhibition</button>
     <button id="browse" hidden>Browse exhibits</button>
     <p id="welcome-help" role="status">Preparing the exhibition…</p>
@@ -188,7 +187,25 @@
       aria-label="West-to-east cross section showing the tallest and strongest storm cell near the middle"></canvas>
   </div>
 </dialog>
+<dialog id="garden-credits" aria-labelledby="garden-credits-title">
+  <div class="dialog-bar"><h2 id="garden-credits-title">Museum Contributors</h2><button data-close>Close</button></div>
+  <p id="garden-artwork-credit"></p>
+  <div id="garden-credits-groups"></div>
+</dialog>
+<dialog id="garden-instruments" aria-labelledby="garden-instruments-title">
+  <div class="dialog-bar"><h2 id="garden-instruments-title">Meteorology Showcase</h2><button data-close>Close</button></div>
+  <dl id="garden-instrument-list"></dl>
+  <button id="garden-balloon-launch" type="button">Try a simulated balloon launch</button>
+</dialog>
 <noscript>Enable JavaScript to explore the museum.</noscript>
+<dialog id="performance-tv" aria-labelledby="performance-tv-title">
+  <div class="dialog-bar"><h2 id="performance-tv-title">Class performances</h2><button data-close aria-label="Close performance TV">Close</button></div>
+  <div class="tv-empty" data-tv-empty><span>THE MUSEUM SCREEN</span><strong>Class performances</strong><p>Ready for your performance video</p></div>
+  <video controls playsinline loop muted aria-label="Class performance video" hidden></video>
+  <p data-tv-status role="status">Your performance video will appear here and repeat on the gallery TV.</p>
+  <label class="tv-file-label">Preview a video from your device <input type="file" accept="video/mp4,video/webm,video/quicktime"></label>
+  <p class="tv-file-note">This local selection lasts for this visit. Use the video's audio control to turn on its sound.</p>
+</dialog>
 <script>
   const startupTitle = document.getElementById("startup-title");
   const startupMessage = document.getElementById("startup-message");

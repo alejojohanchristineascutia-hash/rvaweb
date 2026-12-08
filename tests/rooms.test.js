@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import * as THREE from "../site/vendor/three.module.min.js";
 import { rooms } from "../site/rooms/index.js";
 import { bookSpreads } from "../site/newsletter-reader.js";
 import { featuredNewsletters, newsletterIssues, newsletterPage } from "../site/rooms/newsletter-catalog.js";
@@ -48,15 +49,19 @@ for (const room of rooms) {
           if (typeof arg === "number") assert.ok(Number.isFinite(arg), room.id);
         }
         calls.push(args);
-        return { position: { set() {} }, rotation: { set() {} } };
+        return new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial());
       };
       room.furnish({
         room: { ...room, items }, hero: items[0], look: room.look,
         depth: 22, width: 12.25, walnut: 0x44372c,
+        THREE, roomGroup: new THREE.Group(),
         floorMat: helper, galleryBench: helper, displayTable: helper,
         box: helper, woodBookshelf: helper, brassReadingLamp: helper,
         horizontalExhibit: helper, markFixture: helper, placeReadingBooks: helper, sungkaDisplay: helper, chessDisplay: helper,
         posterBoard: helper, cylinder: helper, sphere: helper, torus: helper, label: helper,
+        cone: helper, furnitureText: helper, furnitureShape: helper, readingLight: helper,
+        weatherStationShelf: helper, sunshineRecorder: helper, satellitePedestal: helper,
+        newsletterDisplay: helper, newsletterRack: helper,
       });
     }
   });
@@ -101,12 +106,13 @@ test("books preserve every submitted page in the correct reading order", () => {
   }
 });
 
-test("the reading tables offer a separate book for each issue", () => {
+test("the raised collection offers a separate book for each issue", () => {
   const room = rooms.find(room => room.id === "newsletter");
   const books = [];
   room.furnish({
-    depth: 22, width: 12.25, displayTable() {}, woodBookshelf() {},
-    placeReadingBooks: issues => books.push(...issues.map(issue => issue.id)),
+    depth: 28.5, width: 12.25, displayTable() {}, woodBookshelf() {},
+    newsletterDisplay() {}, floorMat() {}, galleryBench() {},
+    newsletterRack: issues => books.push(...issues.map(issue => issue.id)),
   });
   assert.deepEqual(books, newsletterIssues.map(issue => issue.id));
 });
