@@ -2,6 +2,7 @@
 export default {
   id: "tropmet-post",
   name: "Scenery",
+  entranceDescription: "Student views of landscapes and\nfamiliar places under changing skies.",
   placement: { floor: 1, side: -1, z: 7.25, layout: "spotlight" },
   freestandingCount: 4,
   look: { wall:0x7f9a82, panel:0x3d5a45, trim:0xe4d8a8, beam:0xfff0c8, floor:"marble", spacing:3.14 },
