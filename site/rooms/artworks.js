@@ -67,11 +67,81 @@ export default {
       "url": "./artworks/01%20Artworks/10%20Unnamed_1.png"
     }
   ],
-  furnish({ depth, width, floorMat, galleryBench, box, sphere, cone, markFixture, THREE, roomGroup }) {
-    floorMat(4.45, 2.36, 0, -depth + 4.40, 0x475245);
+  furnish({ room, depth, width, floorMat, galleryBench, box, sphere, cone, markFixture, THREE, roomGroup }) {
+    const rugWidth = 8.7, rugDepth = 10.1, rugZ = -depth / 2;
+    floorMat(rugWidth, rugDepth, 0, rugZ, 0xe1d3b8);
+    const rugStripe = (w, d, x, z, color, y = .027) => box(w, .014, d, x, y, z, color);
+    const rugOuter = 0x78524a, rugGold = 0xb28b54;
+    rugStripe(rugWidth - .20, .09, 0, rugZ - rugDepth / 2 + .15, rugOuter);
+    rugStripe(rugWidth - .20, .09, 0, rugZ + rugDepth / 2 - .15, rugOuter);
+    rugStripe(.09, rugDepth - .20, -rugWidth / 2 + .15, rugZ, rugOuter);
+    rugStripe(.09, rugDepth - .20, rugWidth / 2 - .15, rugZ, rugOuter);
+    rugStripe(rugWidth - .46, .035, 0, rugZ - rugDepth / 2 + .31, rugGold, .032);
+    rugStripe(rugWidth - .46, .035, 0, rugZ + rugDepth / 2 - .31, rugGold, .032);
+    rugStripe(.035, rugDepth - .46, -rugWidth / 2 + .31, rugZ, rugGold, .032);
+    rugStripe(.035, rugDepth - .46, rugWidth / 2 - .31, rugZ, rugGold, .032);
     galleryBench(0, -depth + 4.20, 3.15);
 
-    // Two folding capiz and rattan screens, inspired by old Filipino interiors.
+    function textMaterial(text, plaque = false) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = plaque ? 192 : 384;
+      const pen = canvas.getContext("2d");
+      if (plaque) {
+        pen.fillStyle = "#493327";
+        pen.fillRect(0, 0, canvas.width, canvas.height);
+        pen.strokeStyle = "#b28b54";
+        pen.lineWidth = 8;
+        pen.strokeRect(7, 7, canvas.width - 14, canvas.height - 14);
+      }
+      pen.textAlign = "center";
+      pen.textBaseline = "middle";
+      pen.fillStyle = plaque ? "#f1dfbd" : "#3f3027";
+      const maxWidth = canvas.width - 48;
+      const words = text.split(/\s+/);
+      let fontSize = plaque ? 38 : 48;
+      let lines = [];
+      do {
+        pen.font = `bold ${fontSize}px Georgia`;
+        lines = [];
+        let line = "";
+        for (const word of words) {
+          const candidate = line ? `${line} ${word}` : word;
+          if (line && pen.measureText(candidate).width > maxWidth) {
+            lines.push(line);
+            line = word;
+          } else line = candidate;
+        }
+        if (line) lines.push(line);
+        fontSize -= 2;
+      } while (lines.length * fontSize * 1.18 > canvas.height - 32 && fontSize > 18);
+      pen.font = `bold ${fontSize}px Georgia`;
+      const lineHeight = fontSize * 1.18;
+      const firstY = (canvas.height - lines.length * lineHeight) / 2 + lineHeight / 2;
+      lines.forEach((line, index) => pen.fillText(line, canvas.width / 2, firstY + index * lineHeight));
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshBasicMaterial({ map: texture, transparent: !plaque,
+        side: THREE.DoubleSide, toneMapped: false });
+    }
+    const descriptionMaterial = textMaterial("Add artwork description here");
+    const plaqueMaterials = new Map();
+    const materialForTitle = (title) => {
+      if (!plaqueMaterials.has(title)) plaqueMaterials.set(title, textMaterial(title, true));
+      return plaqueMaterials.get(title);
+    };
+    function addPanelText(panel, face, item, panelWidth) {
+      const description = new THREE.Mesh(new THREE.PlaneGeometry(panelWidth - .28, .78), descriptionMaterial);
+      description.position.set(0, 1.43, face * .045);
+      if (face < 0) { description.rotation.y = Math.PI; description.scale.x = -1; }
+      panel.add(description);
+      const namePlaque = new THREE.Mesh(new THREE.PlaneGeometry(panelWidth - .28, .30), materialForTitle(item.title));
+      namePlaque.position.set(0, .57, face * .09);
+      if (face < 0) { namePlaque.rotation.y = Math.PI; namePlaque.scale.x = -1; }
+      panel.add(namePlaque);
+    }
+
+    // Solid folding panels carry a description above a title plaque on both sides.
     function foldingDivider(count, x, z, panelWidth, rotation = 0) {
       const screen = new THREE.Group();
       screen.position.set(x, 0, z);
@@ -82,48 +152,56 @@ export default {
         panel.position.x = (index - (count - 1) / 2) * panelWidth;
         panel.rotation.y = index % 2 ? -.16 : .16;
         screen.add(panel);
-        const wood = 0x493327, inset = 0xe7dcc6, weave = 0xb79a70;
-        box(panelWidth, 2.14, .11, 0, 1.12, 0, wood, panel);
-        box(panelWidth - .17, 1.61, .035, 0, 1.13, .067, inset, panel);
-        box(panelWidth - .17, 1.61, .035, 0, 1.13, -.067, inset, panel);
-        for (const y of [.22, 1.99]) box(panelWidth + .04, .14, .15, 0, y, 0, 0x60442f, panel);
-        for (const side of [-1, 1]) box(.105, 1.78, .16, side * (panelWidth / 2 - .052), 1.12, 0, 0x60442f, panel);
-        for (const y of [.61, .84, 1.07, 1.30, 1.53, 1.76]) {
-          box(panelWidth - .22, .035, .035, 0, y, .094, weave, panel);
-          box(panelWidth - .22, .035, .035, 0, y, -.094, weave, panel);
+        const wood = 0x493327, darkWood = 0x38271e, panelColor = 0xb79a70;
+        const inset = new THREE.Shape();
+        inset.moveTo(-panelWidth / 2 + .09, .30);
+        inset.quadraticCurveTo(0, .42, panelWidth / 2 - .09, .30);
+        inset.lineTo(panelWidth / 2 - .09, 2.18);
+        inset.quadraticCurveTo(0, 2.48, -panelWidth / 2 + .09, 2.18);
+        inset.closePath();
+        const solidPanel = new THREE.Mesh(new THREE.ShapeGeometry(inset),
+          new THREE.MeshStandardMaterial({ color: panelColor, roughness: .88, side: THREE.DoubleSide }));
+        panel.add(solidPanel);
+        for (const side of [-1, 1]) {
+          box(.105, 2.33, .15, side * (panelWidth / 2 - .052), 1.24, 0, wood, panel);
+          box(.10, .18, .22, side * (panelWidth / 2 - .052), .095, 0, darkWood, panel);
+        }
+        // Segmented rails form a gentle crown and a shallow scalloped foot.
+        const railSegments = 5, segmentWidth = (panelWidth + .04) / railSegments;
+        for (let segment = 0; segment < railSegments; segment++) {
+          const t = (segment + .5) / railSegments * 2 - 1;
+          const railX = (segment + .5) * segmentWidth - (panelWidth + .04) / 2;
+          const arch = 1 - t * t;
+          box(segmentWidth + .025, .13, .18, railX, 2.34 + arch * .18, 0, wood, panel);
+        }
+        const footSegments = 3, footWidth = (panelWidth + .04) / footSegments;
+        for (let segment = 0; segment < footSegments; segment++) {
+          const t = (segment + .5) / footSegments * 2 - 1;
+          const railX = (segment + .5) * footWidth - (panelWidth + .04) / 2;
+          box(footWidth + .025, .11, .17, railX, .22 + (1 - t * t) * .10, 0, wood, panel);
         }
         for (const side of [-1, 1]) {
-          const lattice = box(.035, 1.30, .03, side * .17, 1.13, .096, 0x94774f, panel);
-          lattice.rotation.z = side * .34;
-          const reverseLattice = box(.035, 1.30, .03, side * .17, 1.13, -.096, 0x94774f, panel);
-          reverseLattice.rotation.z = side * .34;
+          const foot = box(.22, .10, .34, side * (panelWidth / 2 - .052), .055, 0, darkWood, panel);
+          foot.rotation.y = side * .12;
         }
-        for (const y of [.30, 1.94]) {
-          for (const side of [-1, 1]) {
-            const carving = new THREE.Mesh(new THREE.SphereGeometry(.055, 8, 6),
-              new THREE.MeshStandardMaterial({ color: 0xc3a268, roughness: .78 }));
-            carving.position.set(side * .13, y, .11);
-            panel.add(carving);
-            carving.scale.set(1.3, .65, .42);
-          }
-        }
-        for (const side of [-1, 1]) {
-          box(.10, .08, .18, side * (panelWidth / 2), .14, 0, 0x80603c, panel);
-        }
+        const frontItem = room.items[index % room.items.length];
+        const backItem = room.items[(index + count) % room.items.length];
+        addPanelText(panel, 1, frontItem, panelWidth);
+        addPanelText(panel, -1, backItem, panelWidth);
       }
-      markFixture(x, z, count * panelWidth + .45, 2.15);
+      markFixture(x, z, count * panelWidth + .45, 2.75);
     }
-    foldingDivider(3, -1.62, -7.0, .92, -.06);
-    foldingDivider(4, 1.65, -11.9, .88, .08);
+    foldingDivider(3, -1.62, -7.0, 1.12, -.06);
+    foldingDivider(4, 1.65, -11.9, .98, .08);
 
-    // A compact study of basic forms in the near right corner.
-    const cube = box(1.08, 1.08, 1.08, width / 2 - 1.02, .55, -3.2, 0x9b7655);
+    // Keep the geometric study at the front-right edge, clear of the wall art.
+    const cube = box(1.08, 1.08, 1.08, width / 2 - 1.12, .55, -.82, 0x9b7655);
     cube.rotation.y = .18;
-    const coneForm = cone(.59, 1.45, width / 2 - 1.05, 1.30, -5.02, 0xc0a06f, 8);
+    const coneForm = cone(.59, 1.45, width / 2 - .93, 1.30, -1.72, 0xc0a06f, 8);
     coneForm.rotation.z = -.10;
-    const sphereForm = sphere(.61, width / 2 - 1.55, .64, -4.32, 0x727c72);
+    const sphereForm = sphere(.61, width / 2 - 1.62, .64, -1.58, 0x727c72);
     sphereForm.scale.set(1, .98, 1);
-    markFixture(width / 2 - 1.20, -4.18, 2.15, 2.85);
+    markFixture(width / 2 - 1.18, -1.55, 2.2, 2.3);
 
     // Long conservation counter at the back with all supplies under one glass cover.
     const counterZ = -depth + 1.28;
