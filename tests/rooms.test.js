@@ -6,7 +6,7 @@ import { bookSpreads } from "../site/newsletter-reader.js";
 import { featuredNewsletters, newsletterIssues, newsletterPage } from "../site/rooms/newsletter-catalog.js";
 
 test("rooms have unique IDs and separate museum doorways", () => {
-  assert.equal(rooms.length, 7);
+  assert.equal(rooms.length, 8);
   assert.equal(new Set(rooms.map(room => room.id)).size, rooms.length);
   const doorways = new Set();
   for (const room of rooms) {
@@ -48,14 +48,15 @@ for (const room of rooms) {
           if (typeof arg === "number") assert.ok(Number.isFinite(arg), room.id);
         }
         calls.push(args);
-        return {};
+        return { position: { set() {} }, rotation: { set() {} } };
       };
       room.furnish({
         room: { ...room, items }, hero: items[0], look: room.look,
         depth: 22, width: 12.25, walnut: 0x44372c,
         floorMat: helper, galleryBench: helper, displayTable: helper,
         box: helper, woodBookshelf: helper, brassReadingLamp: helper,
-        horizontalExhibit: helper, markFixture: helper, placeReadingBooks: helper,
+        horizontalExhibit: helper, markFixture: helper, placeReadingBooks: helper, sungkaDisplay: helper, chessDisplay: helper,
+        posterBoard: helper, cylinder: helper, sphere: helper, torus: helper, label: helper,
       });
     }
   });
