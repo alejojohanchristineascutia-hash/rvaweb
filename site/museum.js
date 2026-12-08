@@ -554,15 +554,26 @@ function createGallery(THREE) {
     targets.push(card);
   }
 
-  function frameExhibit(item, mount, maxW, maxH, trim, plaqueOffset = .23, detail) {
+  function frameExhibit(item, mount, maxW, maxH, trim, plaqueOffset = .23, detail, antiqueWood = false) {
     const w = detail?.w ?? Math.min(maxW, maxH * item.aspect);
     const h = detail?.h ?? Math.min(maxH, maxW / item.aspect);
-    const frame = box(w + .18, h + .18, .10, 0, 0, 0, trim, mount);
+    const frame = box(w + (antiqueWood ? .24 : .18), h + (antiqueWood ? .24 : .18), antiqueWood ? .12 : .10,
+      0, 0, 0, antiqueWood ? 0x513522 : trim, mount);
     frame.userData.interaction = { title: item.title, activate: () => openArtwork(item) };
     targets.push(frame);
-    box(w + .085, h + .085, .017, 0, 0, .053, 0xe1d4b7, mount);
+    if (antiqueWood) {
+      box(w + .15, h + .15, .022, 0, 0, .065, 0xb28b54, mount);
+      box(w + .085, h + .085, .018, 0, 0, .083, 0x68462d, mount);
+      for (const side of [-1, 1]) for (const vertical of [-1, 1]) {
+        const rosette = addMesh(new THREE.SphereGeometry(.038, 8, 6), 0xc19a5b, mount, true);
+        rosette.position.set(side * (w / 2 + .085), vertical * (h / 2 + .085), .094);
+        rosette.scale.set(1, 1, .35);
+      }
+    } else {
+      box(w + .085, h + .085, .017, 0, 0, .053, 0xe1d4b7, mount);
+    }
     const sheet = addMesh(new THREE.PlaneGeometry(w, h), 0xc7bba6, mount);
-    sheet.position.z = .065;
+    sheet.position.z = antiqueWood ? .096 : .065;
     if (detail?.crop) {
       const [u,v,spanU,spanV] = detail.crop;
       const uv = sheet.geometry.attributes.uv;
@@ -1098,6 +1109,8 @@ function createGallery(THREE) {
       box(.26, .24, depth, side * (width / 2 - .15), height - .13, -depth / 2, walnut);
       box(.065, .038, depth, side * (width / 2 - .31), height - .245, -depth / 2, brass);
       box(.065, .007, depth - .48, side * 4.33, -.005, -depth / 2, 0x6e5740);
+      if (!(room.id === "artworks" && side > 0)) planter(side * (width / 2 - 1.1), -1.17);
+      if (room.id !== "rs-maps") planter(side * (width / 2 - 1.1), -depth + 1.02);
       if (room.id !== "photography") planter(side * (width / 2 - 1.1), -1.17);
       if (room.id !== "photography" && room.id !== "rs-maps") planter(side * (width / 2 - 1.1), -depth + 1.02);
     }
@@ -1631,8 +1644,8 @@ function createGallery(THREE) {
     const salon = layout === "salon";
     const plots = layout === "plots";
     const w = photo ? 2.84 : salon ? [2.65, 2.02, 2.41][index % 3] : plots ? 2.62 : 2.55;
-    const h = photo ? 2.11 : salon ? [1.96, 1.61, 2.12][index % 3] : plots ? 1.90 : 1.86;
-    const y = salon ? [2.20, 2.10, 2.28][index % 3] : 2.18;
+    const h = photo ? 2.11 : salon ? 2.10 : plots ? 1.90 : 1.86;
+    const y = salon ? (index % 2 ? 1.72 : 3.28) : 2.18;
     const mount = displayMount(side * (width / 2 - (photo ? .43 : .30)), y, z, -side * Math.PI / 2);
     const bayW = photo ? 3.20 : plots ? 2.88 : 2.95;
     const bayH = photo ? 2.92 : 2.82;
@@ -1654,10 +1667,18 @@ function createGallery(THREE) {
       box(plots ? .78 : .47, .055, .13, 0, 1.28, .018, look.beam, mount, false);
       if (!plots) pictureWash(mount, bayW - .13, bayH - .16, look.beam);
     }
-    frameExhibit(item, mount, w, h, look.trim);
+    frameExhibit(item, mount, w, h, salon ? 0x68462d : look.trim, .23, undefined, salon);
     addWingViewpoint(wing, item, side * (width / 2 - 1.25), z, wing.side * side > 0 ? 0 : Math.PI);
   }
 
+  function artworkWallLamp(side, z) {
+    const mount = displayMount(side * (width / 2 - .18), 2.45, z, -side * Math.PI / 2);
+    box(.25, .37, .055, 0, 0, -.10, 0x493327, mount);
+    box(.055, .18, .10, 0, -.035, -.005, 0xb28b54, mount);
+    const shade = addMesh(new THREE.ConeGeometry(.16, .20, 10), 0xe6d6b6, mount, true);
+    shade.position.set(0, .085, .12);
+    const bulb = addMesh(new THREE.SphereGeometry(.065, 10, 8), 0xffdf9c, mount, true);
+    bulb.position.set(0, -.035, .16);
   function freestandingPhotoPanel(frontItems, backItems, z, look) {
     const panel = new THREE.Group();
     panel.position.set(0, 0, z);
@@ -1863,6 +1884,15 @@ function createGallery(THREE) {
     }
 
     const poster = wing.layout === "poster";
+    if (wing.layout === "spotlight") back.position.y = 2.82;
+    frameExhibit(hero, back, poster ? 6.20 : 5.56, poster ? 2.89 : 2.50, look.trim,
+      .23, undefined, room.id === "artworks");
+    if (room.id !== "artworks") addWingViewpoint(wing, hero, 0, -depth + 1.45, wing.side * Math.PI / 2);
+    box(poster ? 2.60 : 1.77, .055, .13, 0, 1.56, .012, look.beam, back, false);
+    pictureWash(back, 6.2, 3.86, look.beam);
+    if (wing.layout === "spotlight") editorialDetails(hero, z, look);
+
+    const boardCount = wing.layout === "poster" ? Math.min(3, items.length - 1) : 0;
     if (hero) {
       if (wing.layout === "spotlight") back.position.y = 2.82;
       frameExhibit(hero, back, poster ? 6.20 : 5.56, poster ? 2.89 : 2.50, look.trim);
@@ -1889,6 +1919,29 @@ function createGallery(THREE) {
       const boardZ = -5.65 - 3.62 * i;
       posterBoard(wallItems[i+1], boardX, boardZ);
       addWingViewpoint(wing, wallItems[i+1], boardX, boardZ + 1.22, wing.side * Math.PI / 2);
+    }
+    const sideItems = items.slice(1 + boardCount);
+    if (room.id === "artworks") {
+      // Center each piece in a wall bay between the decorative pilasters.
+      const bayCenters = [-3.425, -7.575, -11.725, -15.875];
+      const leftWall = sideItems.filter((_, index) => index % 2 === 0).slice(0, bayCenters.length);
+      const rightWall = sideItems.filter((_, index) => index % 2 === 1).slice(0, bayCenters.length);
+      for (const [side, wallItems] of [[-1, leftWall], [1, rightWall]]) {
+        wallItems.forEach((item, lane) => {
+          wallExhibit(wing, item, side, bayCenters[lane], wing.layout, lane, look);
+        });
+        for (let lane = 0; lane < wallItems.length - 1; lane++) {
+          artworkWallLamp(side, (bayCenters[lane] + bayCenters[lane + 1]) / 2);
+        }
+      }
+    } else {
+      const groupedPlots = wing.layout === "plots";
+      const pairSpan = Math.ceil(sideItems.length / 2);
+      sideItems.forEach((item, i) => {
+        const lane = groupedPlots ? i % pairSpan : Math.floor(i / 2);
+        const side = (groupedPlots ? i >= pairSpan : i % 2) ? 1 : -1;
+        wallExhibit(wing, item, side, -3.78 - lane * look.spacing, wing.layout, i, look);
+      });
     }
     const sideItems = wallItems.slice(1 + boardCount);
     const groupedPlots = wing.layout === "plots";
@@ -5120,6 +5173,7 @@ function createGallery(THREE) {
       groundY: () => upperY, secondFloorOnly: true,
     });
   }
+  byId("launch-parol")?.addEventListener("click", launchWorkshopParol);
   byId("launch-weather-balloon").addEventListener("click", launchWeatherBalloon);
   byId("open-weather-radar").addEventListener("click", openRadar);
   camera.position.set(0, groundLevel(0,47.25) + 1.67, 47.25);
