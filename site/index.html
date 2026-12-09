@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Beyond the Clouds</title>
-<link rel="stylesheet" href="./museum.css?v=location-hud">
+<link rel="stylesheet" href="./museum.css?v=visual-keyboards">
 </head>
 <body>
 <main id="view" aria-label="First-person 3D gallery"></main>
@@ -40,13 +40,22 @@
     <div id="movement-pad" class="movement-pad" aria-hidden="true" title="Drag to move">
       <i></i>
     </div>
-    <span class="keyboard-movement" role="group" aria-label="WASD to walk">
-      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
-    </span>
+    <div class="key-controls" role="group" aria-label="WASD to walk">
+      <span>Walk</span>
+      <div class="key-layout" aria-hidden="true">
+        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+      </div>
+    </div>
   </div>
   <div class="walk-location">
     <span>Current place</span>
     <strong id="walk-location" aria-live="polite">Front Plaza</strong>
+  </div>
+  <div class="key-controls look-controls" role="group" aria-label="Use the arrow keys or mouse to look around">
+    <span>Arrow keys to look</span>
+    <div class="key-layout" aria-hidden="true">
+      <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>
+    </div>
   </div>
   <div class="touch-actions" id="touch-actions" hidden>
     <button data-move="ShiftLeft" aria-label="Hold to sprint" title="Hold to sprint"><span aria-hidden="true">⇈</span></button>
