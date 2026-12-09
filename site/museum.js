@@ -1840,7 +1840,7 @@ function createGallery(THREE) {
       box(.72, 3.70, .055, side * 4.17, 2.10, z + .152, look.panel);
     }
     const name = label(room.name, 4.54, .402, roomGroup, 54, true);
-    name.position.set(0, 4.42, z + .25);
+    name.position.set(0, 4.92, z + .25);
     makeGalleryFurniture(wing, room, look);
     if (room.id === "reading-room") {
       name.position.y = 5.02;
