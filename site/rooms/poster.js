@@ -66,7 +66,10 @@ export default {
       "aspect": 0.7022900763358778,
       "url": "./artworks/05%20Poster/08%20Braceno%20%28Encore%29.png"
     }
-  ],
+  ].map(item => ({
+    ...item,
+    previewUrl: `./artworks/05%20Poster/previews/${item.url.split("/").at(-1).slice(0, 2)}.webp`,
+  })),
   furnish({ depth, width, box, markFixture }) {
     const carpetStart = -.35;
     const partitionZ = -depth + 1.45;
