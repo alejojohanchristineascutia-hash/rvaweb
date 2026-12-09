@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Beyond the Clouds</title>
-<link rel="stylesheet" href="./museum.css?v=welcome-scrapbook">
+<link rel="stylesheet" href="./museum.css?v=museum-quick-guide">
 </head>
 <body>
 <main id="view" aria-label="First-person 3D gallery"></main>
@@ -81,6 +81,30 @@
     <button id="browse" hidden>Browse exhibits</button>
     <p id="welcome-help" role="status">Preparing the exhibition…</p>
   </div>
+</dialog>
+<dialog id="museum-quick-guide" aria-labelledby="quick-guide-title" aria-describedby="quick-guide-intro">
+  <header class="quick-guide-heading">
+    <h2 id="quick-guide-title">Explore the museum</h2>
+    <p id="quick-guide-intro">Open the map to jump to any room.</p>
+  </header>
+  <ul class="quick-guide-places">
+    <li><span aria-hidden="true">✦</span><strong>Front Plaza</strong><small>Meet the visitors and follow the path inside.</small></li>
+    <li><span aria-hidden="true">⌂</span><strong>Grand Lobby</strong><small>Talk to the guide or take the stairs.</small></li>
+    <li><span aria-hidden="true">☘</span><strong>Rear Garden</strong><small>See the sculpture, credits, and instruments.</small></li>
+    <li><span aria-hidden="true">☁</span><strong>Weather Station</strong><small>Explore the radar and launch a balloon.</small></li>
+    <li><span aria-hidden="true">◇</span><strong>Artworks</strong><small>See student drawings and designs.</small></li>
+    <li><span aria-hidden="true">▤</span><strong>Newsletter</strong><small>Turn a book’s pages or open its reader.</small></li>
+    <li><span aria-hidden="true">◫</span><strong>Photography</strong><small>See how students captured clouds and light.</small></li>
+    <li><span aria-hidden="true">▧</span><strong>Poster</strong><small>Browse student designs for performances.</small></li>
+    <li><span aria-hidden="true">⌖</span><strong>RS Maps</strong><small>Open a map screen or a research poster.</small></li>
+    <li><span aria-hidden="true">⌁</span><strong>CMM Plots</strong><small>Read plots of clouds, rain, and storms.</small></li>
+    <li><span aria-hidden="true">☀</span><strong>Scenery</strong><small>Look through student views of familiar places.</small></li>
+    <li><span aria-hidden="true">▶</span><strong>RVA Moment &amp; Reading Room</strong><small>Watch class performances and browse photos.</small></li>
+  </ul>
+  <footer class="quick-guide-footer">
+    <p>enjoy viewing our museum! <span>~ metid2023</span></p>
+    <button type="button" autofocus>Press any key or tap anywhere</button>
+  </footer>
 </dialog>
 <dialog id="museum-map" aria-labelledby="map-title">
   <div class="dialog-bar">
@@ -223,7 +247,7 @@
   } else {
     const museum = document.createElement("script");
     museum.type = "module";
-    museum.src = "./museum.js?v=rs-albay-tabletop";
+    museum.src = "./museum.js?v=museum-quick-guide";
     museum.addEventListener("error", () => {
       document.getElementById("welcome").close();
       startupTitle.textContent = "The museum files could not load";

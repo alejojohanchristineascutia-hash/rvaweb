@@ -248,9 +248,21 @@ byId("lobby-button").addEventListener("click", () => {
   engine?.loadRoom(-1);
 });
 byId("browse").addEventListener("click", openDirectory);
+const quickGuide = byId("museum-quick-guide");
 byId("enter").addEventListener("click", () => {
   welcome.close();
   engine?.startSound();
+  quickGuide.showModal();
+});
+quickGuide.addEventListener("click", () => quickGuide.close());
+quickGuide.addEventListener("keydown", (event) => {
+  if (event.repeat) return;
+  event.preventDefault();
+  event.stopPropagation();
+  quickGuide.close();
+});
+quickGuide.addEventListener("close", () => {
+  releaseMovement();
   movementGuide.hidden = false;
   window.setTimeout(() => { movementGuide.hidden = true; }, 6000);
 });
