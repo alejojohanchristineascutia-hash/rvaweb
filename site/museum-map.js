@@ -1,12 +1,13 @@
 import { sculptureLocation, sculptureName } from "./garden-sculpture.js";
 import { exhibitWall, gardenExhibits } from "./garden-exhibits.js";
+import { moonGateLocation } from "./museum-config.js?v=moon-gate";
 
 const ink = {
   paper: "#efdfbb", edge: "#e2c58a", wall: "#694c32",
   tile: "#a98c5c", lawn: "#294b40", water: "#397875", path: "#bda77b",
 };
 
-export function drawMuseumMap(canvas, layout, floor, visitor) {
+export function drawMuseumMap(canvas, layout, floor, visitor, compact = false) {
   const { hallX, hallZ, atriumX, atriumSouth, stairHalf, stairTop, stairBottom,
     gardenStair, width, wings, columnRows } = layout;
   const galleries = wings.filter(wing => wing.floor === floor);
@@ -19,9 +20,10 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
   canvas.width = Math.round(view.width * resolution);
   canvas.height = Math.round(view.height * resolution);
   const ctx = canvas.getContext("2d");
-  const scale = Math.min((view.width - 14) / (2 * bounds.x), (view.height - 14) / (bounds.bottom - bounds.top));
-  const centerX = view.width / 2;
-  const centerZ = (bounds.top + bounds.bottom) / 2;
+  const scale = compact ? view.width / 43 :
+    Math.min((view.width - 14) / (2 * bounds.x), (view.height - 14) / (bounds.bottom - bounds.top));
+  const centerX = view.width / 2 - (compact ? visitor.x * scale : 0);
+  const centerZ = compact ? visitor.z : (bounds.top + bounds.bottom) / 2;
   const offsetZ = view.height / 2 - centerZ * scale;
   const destinations = [];
   function destination(id, name, x, z, width, height) {
@@ -29,7 +31,7 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
       width: width * scale, height: height * scale });
   }
   ctx.setTransform(scale * resolution, 0, 0, scale * resolution,
-    centerX * resolution, (view.height / 2 - centerZ * scale) * resolution);
+    centerX * resolution, offsetZ * resolution);
 
   function rect(x, z, w, h, fill, stroke) {
     ctx.fillStyle = fill;
@@ -60,6 +62,7 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
     }
   }
   function label(text, x, z, maxWidth, color = "#f8edcf", size = 11) {
+    if (compact) return;
     const pixels = Math.min(size, Math.max(9, view.width / 46));
     ctx.font = `600 ${pixels / scale}px system-ui`;
     ctx.textAlign = "center";
@@ -118,6 +121,14 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
     label("Front Plaza", 0, 38.5, 28, "#29231a", 13);
     label("Rear Garden", 0, -23.1, 23, "#29231a", 13);
     destination("front-plaza", "Front Plaza", -15.55, 17.3, 31.1, 36.7);
+    const { x: moonX, z: moonZ } = moonGateLocation;
+    rect(moonX + 1, moonZ + 3.2, 20, 3.6, ink.path);
+    rect(moonX - 7, moonZ - 6, 14, 13, ink.path, ink.edge);
+    for (const [offset, radius] of [[-3.56, 1.05], [4.13, .6]]) {
+      circle(moonX + offset, moonZ, radius, "#efdfbb", ink.edge);
+    }
+    label("Moon Gate", moonX, moonZ - 3.8, 13, "#29231a", 13);
+    destination("moon-gate", "Moon Gate", moonX - 7, moonZ - 6, 14, 13);
     destination("rear-garden", "Rear Garden", -17, -26.175, 34, 6.15);
     destination("pool", "Reflecting pool", -7.5, -40.5, 15, 13.1);
     rect(sculptureLocation.x - 7.5, sculptureLocation.z - 1.15, 15, 2.3, "#427a72", ink.edge);
@@ -189,9 +200,9 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
   }
 
   if (visitor.floor === floor) {
-    const x = Math.max(-bounds.x + 3, Math.min(bounds.x - 3, visitor.x));
-    const z = Math.max(bounds.top + 3, Math.min(bounds.bottom - 3, visitor.z));
-    const radius = 7 / scale;
+    const x = compact ? visitor.x : Math.max(-bounds.x + 3, Math.min(bounds.x - 3, visitor.x));
+    const z = compact ? visitor.z : Math.max(bounds.top + 3, Math.min(bounds.bottom - 3, visitor.z));
+    const radius = (compact ? 4 : 7) / scale;
     circle(x, z, radius * 1.45, "#0d382ba8");
     circle(x, z, radius, "#9bf5dc", "#17493e");
     ctx.save();
