@@ -2,7 +2,7 @@
 export default {
   id: "rs-maps",
   name: "RS Maps",
-  entranceDescription: "Remote sensing maps of terrain,\ncoastlines and environmental change.",
+  entranceDescription: "Explore research posters on the walls\nand remote sensing maps on the screens.",
   placement: { floor: 1, side: 1, z: -7.25, layout: "maps" },
   look: { wall:0x3b291f, panel:0x5b4030, trim:0x9a7654, beam:0xd4b184, spacing:3.13 },
   items: [
@@ -11,7 +11,7 @@ export default {
       "folder": "RS Maps",
       "aspect": 1.7777777777777777,
       "url": "./artworks/06%20RS%20Maps/01%20BOHOL_Tourism_DEM.png",
-      "pdfUrl": "./artworks/06%20RS%20Maps/01%20BOHOL_Tourism_DEM.pdf"
+      "pdfUrl": "./artworks/06%20RS%20Maps/01%20BOHOL_Tourism_DEM.pdf",
     },
     {
       "title": "Ocean Meets Skies (Manila Bay)",
@@ -23,7 +23,8 @@ export default {
       "title": "Shifting Grounds Mapping the Fragility of the Land in Itogon, Benguet",
       "folder": "RS Maps",
       "aspect": 0.7500444444444444,
-      "url": "./artworks/06%20RS%20Maps/03%20Shifting%20Grounds%20Mapping%20the%20Fragility%20of%20the%20Land%20in%20Itogon%2C%20Benguet.png"
+      "url": "./artworks/06%20RS%20Maps/03%20Shifting%20Grounds%20Mapping%20the%20Fragility%20of%20the%20Land%20in%20Itogon%2C%20Benguet.png",
+      tabletop: 1,
     },
     {
       "title": "Watershed Changes and Flood Vulnerability in Negros Occidental",
@@ -35,7 +36,8 @@ export default {
       "title": "Carmen's Cones and Contours",
       "folder": "RS Maps",
       "aspect": 0.70704,
-      "url": "./artworks/06%20RS%20Maps/05%20Carmen_s%20Cones%20and%20Contours.png"
+      "url": "./artworks/06%20RS%20Maps/05%20Carmen_s%20Cones%20and%20Contours.png",
+      tabletop: 2,
     },
     {
       "title": "Highs of the Heartland: Mapping Elevation Across Masbate",
@@ -47,20 +49,51 @@ export default {
       "title": "A Matter of Degrees Tracing Land Surface Temperature Changes in Sorsogon (2022–2025)",
       "folder": "RS Maps",
       "aspect": 2.9931034482758623,
-      "url": "./artworks/06%20RS%20Maps/07%20A%20Matter%20of%20Degrees%20Tracing%20Land%20Surface%20Temperature%20Changes%20in%20Sorsogon%20%282022%E2%80%932025%29.png"
-    }
-  ],
-  furnish({ depth, walnut, hero, displayTable, box, horizontalExhibit, cylinder, sphere, cone, furnitureText, furnitureShape, readingLight, markFixture }) {
-    // Four classic museum tables provide clear, reusable surfaces for future works.
-    const tableSpots = [
-      [-1.35, -4.35], [1.35, -4.35],
-      [-1.35, -8.45], [1.35, -8.45],
-    ];
+      "url": "./artworks/06%20RS%20Maps/07%20A%20Matter%20of%20Degrees%20Tracing%20Land%20Surface%20Temperature%20Changes%20in%20Sorsogon%20%282022%E2%80%932025%29.png",
+      tabletop: 3,
+    },
+    {
+      title: "Properties, Geochemical Composition, and Fertility of Highly Weathered Soils in Central Philippines",
+      folder: "RS Maps",
+      aspect: 3179 / 4494,
+      url: "./artworks/06%20RS%20Maps/08%20Weathered%20Soils%20in%20Central%20Philippines.jpg",
+      display: "research-poster",
+    },
+    {
+      title: "Trends of Rainfall Pattern in the Island Province of Catanduanes, Philippines",
+      folder: "RS Maps",
+      aspect: 440 / 624,
+      url: "./artworks/06%20RS%20Maps/09%20Catanduanes%20Rainfall%20Patterns.png",
+      display: "research-poster",
+    },
+    {
+      title: "Water Turbidity Assessment in Manila Bay",
+      folder: "RS Maps",
+      aspect: 3179 / 4494,
+      url: "./artworks/06%20RS%20Maps/10%20Manila%20Bay%20Water%20Turbidity.jpg",
+      display: "research-poster",
+    },
+    {
+      title: "Elevation Map of Albay, Philippines",
+      folder: "RS Maps",
+      aspect: 2000 / 1415,
+      url: "./artworks/06%20RS%20Maps/11%20Albay%20Elevation%20Map.jpg",
+      display: "tabletop-only",
+      tabletop: 0,
+    },
+  ].map((item, index) => ({
+    display: "screen", ...item,
+    previewUrl: `./artworks/06%20RS%20Maps/previews/${String(index + 1).padStart(2, "0")}.webp`,
+  })),
+  furnish({ room, depth, walnut, displayTable, box, horizontalExhibit, cylinder, sphere, cone, furnitureText, furnitureShape, readingLight, markFixture }) {
+    const maps = new Map(room.items.filter(item => Number.isInteger(item.tabletop)).map(item => [item.tabletop, item]));
+    const tableSpots = [[-1.35, -4.35], [1.35, -4.35], [-1.35, -8.45], [1.35, -8.45]];
     tableSpots.forEach(([x, z], index) => {
       displayTable(x, z, 1.90, 1.24, .86, "cabinet");
       box(1.42, .18, .10, x, .968, z - .493, walnut);
-      if (index === 0 && hero) {
-        horizontalExhibit(hero, x, z, 1.055, 1.48, .84, .26);
+      const map = maps.get(index);
+      if (map) {
+        horizontalExhibit(map, x, z, 1.055, 1.48, .84, .26);
       } else {
         const rack = box(1.64, .076, .97, x, 1.02, z, walnut);
         rack.rotation.x = .26;
