@@ -55,6 +55,10 @@ for (const room of rooms) {
         room: { ...room, items }, hero: items[0], look: room.look,
         depth: 22, width: 12.25, walnut: 0x44372c,
         THREE, roomGroup: new THREE.Group(),
+        document: { createElement: () => ({ getContext: () => ({
+          fillRect() {}, strokeRect() {}, fillText() {},
+          measureText: text => ({ width: text.length * 16 }),
+        }) }) },
         floorMat: helper, galleryBench: helper, displayTable: helper,
         box: helper, woodBookshelf: helper, brassReadingLamp: helper,
         horizontalExhibit: helper, markFixture: helper, placeReadingBooks: helper, sungkaDisplay: helper, chessDisplay: helper,
