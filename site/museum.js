@@ -3832,7 +3832,7 @@ function createGallery(THREE) {
       if (Math.hypot(dx, dz) > 1) yaw = Math.atan2(-dx, -dz);
       pitch = .22;
     }
-    flightStatus.textContent = "Balloon ascending · Look up to follow it";
+    flightStatus.textContent = "Balloon ascending! Check the Skew-T chart inside the Weather Station to see the simulated readings update live.";
     byId("weather-report").textContent =
       `Last launch (simulated). Surface temperature ${weatherWind.temperature} °C, relative humidity ${weatherWind.humidity}%, wind from the ${weatherWind.name} at ${weatherWind.speed} m/s.`;
   }
