@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Beyond the Clouds</title>
-<link rel="stylesheet" href="./museum.css?v=visual-keyboards">
+<link rel="stylesheet" href="./museum.css?v=balloon-sounding">
 </head>
 <body>
 <main id="view" aria-label="First-person 3D gallery"></main>
@@ -72,6 +72,10 @@
   <span id="voice-name"></span><p id="voice-text" lang="fil"></p>
 </aside>
 <footer id="guide" hidden></footer>
+<div class="weather-launch-hud" id="weather-launch-hud" hidden>
+  <button id="launch-outdoor-balloon" type="button">Launch balloon</button>
+  <span id="balloon-flight-status" role="status"></span>
+</div>
 <dialog id="welcome" aria-labelledby="welcome-title" open>
   <picture class="opening-collage" aria-hidden="true">
     <source media="(orientation: portrait)" srcset="./media/welcome/collage-portrait.webp" width="800" height="1500">
@@ -211,18 +215,32 @@
     </select>
     <button id="launch-weather-balloon" type="button">Launch weather balloon</button>
     <button id="open-weather-radar" type="button" aria-haspopup="dialog">View radar monitors</button>
+    <button id="open-weather-sounding" type="button" aria-haspopup="dialog">View balloon Skew-T</button>
   </div>
   <p id="weather-report" role="status"></p>
 </dialog>
 <dialog id="weather-radar" aria-labelledby="radar-title">
   <div class="dialog-bar"><h2 id="radar-title">Weather Radar</h2><button data-close>Close</button></div>
-  <p>Simulated reflectivity in dBZ. The dashed A–B line marks the path of the vertical cross section.</p>
-  <div class="mode-choices">
+  <div class="mode-choices radar-products" role="group" aria-label="Radar products">
+    <button type="button" data-radar-product="reflectivity" aria-pressed="true">Rain intensity</button>
+    <button type="button" data-radar-product="velocity" aria-pressed="false">Storm motion</button>
+    <button type="button" data-radar-product="rainfall" aria-pressed="false">Rainfall totals</button>
+  </div>
+  <p id="radar-product-description" role="status">See where the storm echoes are strongest. Brighter colors mark stronger returns.</p>
+  <div class="radar-screens">
     <canvas id="radar-plan" width="440" height="290" style="max-width:100%;height:auto" role="img"
       aria-label="Low-level radar reflectivity with range rings and three storm cells"></canvas>
     <canvas id="radar-section" width="440" height="290" style="max-width:100%;height:auto" role="img"
       aria-label="West-to-east cross section showing the tallest and strongest storm cell near the middle"></canvas>
   </div>
+  <p class="radar-note">Simulated data. A–B marks the vertical slice through the storm.</p>
+</dialog>
+<dialog id="weather-sounding" aria-labelledby="sounding-title">
+  <div class="dialog-bar"><h2 id="sounding-title">Weather Balloon Skew-T</h2><button data-close>Close</button></div>
+  <p>Follow the simulated temperature and dew point from the surface upward. Pressure decreases as the balloon climbs.</p>
+  <canvas id="balloon-sounding" width="640" height="455" role="img"
+    aria-label="Skew-T log-pressure chart. Coral shows temperature and cyan shows dew point."></canvas>
+  <p id="sounding-status">Waiting for the first launch.</p>
 </dialog>
 <dialog id="garden-credits" aria-labelledby="garden-credits-title">
   <div class="dialog-bar"><h2 id="garden-credits-title">Museum Contributors</h2><button data-close>Close</button></div>
@@ -254,7 +272,7 @@
   } else {
     const museum = document.createElement("script");
     museum.type = "module";
-    museum.src = "./museum.js?v=location-hud";
+    museum.src = "./museum.js?v=cmm-cloud-model";
     museum.addEventListener("error", () => {
       document.getElementById("welcome").close();
       startupTitle.textContent = "The museum files could not load";
