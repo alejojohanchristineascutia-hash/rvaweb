@@ -14,6 +14,16 @@ const cells = [
   { east: 5, north: 12, width: 8, depth: 7, peak: 64, top: 12 },
   { east: 25, north: 5, width: 11, depth: 7, peak: 48, top: 8 }
 ];
+export const radarProducts = {
+  reflectivity: { title: "LOW-LEVEL REFLECTIVITY", unit: "dBZ", colors: palette,
+    description: "See where the storm echoes are strongest. Brighter colors mark stronger returns." },
+  velocity: { title: "RADIAL VELOCITY", unit: "m/s", colors: [
+    [14, "#ff805f"], [5, "#f3b36c"], [0, "#f2e9c5"], [-5, "#88cdd0"], [-25, "#3976b6"],
+  ], description: "See motion toward the radar (blue) or away from it (orange). This shows only motion along the radar beam." },
+  rainfall: { title: "ONE-HOUR RAINFALL ESTIMATE", unit: "mm", colors: [
+    [60, "#f18ee0"], [35, "#dc7759"], [20, "#efbf5f"], [10, "#68cda0"], [2, "#3a76ad"],
+  ], description: "Compare how much rain each area might collect in an hour in this simulated storm." },
+};
 
 function reflectivity(east, north, altitude) {
   return Math.max(...cells.map(cell => {
@@ -39,11 +49,11 @@ function frame(ctx, title) {
   ctx.font = "13px system-ui";
 }
 
-function plot(ctx, left, top, width, height, sample) {
+function plot(ctx, left, top, width, height, sample, colors = palette) {
   for (let y = 0; y < height; y += 2) {
     for (let x = 0; x < width; x += 2) {
       const value = sample(x + 1, y + 1);
-      const band = palette.find(([threshold]) => value >= threshold);
+      const band = colors.find(([threshold]) => value >= threshold);
       if (!band) continue;
       ctx.fillStyle = band[1];
       ctx.fillRect(left + x, top + y, 2, 2);
@@ -51,14 +61,20 @@ function plot(ctx, left, top, width, height, sample) {
   }
 }
 
-function planDisplay(ctx) {
-  frame(ctx, "LOW-LEVEL REFLECTIVITY");
+function planDisplay(ctx, mode) {
+  const product = radarProducts[mode];
+  frame(ctx, product.title);
   const km = range / radius;
   plot(ctx, centerX - radius, centerY - radius, radius * 2, radius * 2, (x, y) => {
     const east = (x - radius) * km;
     const north = (radius - y) * km;
-    return Math.hypot(east, north) <= range ? reflectivity(east, north, 1) : 0;
-  });
+    const distance = Math.hypot(east, north);
+    if (distance > range) return -Infinity;
+    const echo = reflectivity(east, north, 1);
+    if (mode === "velocity") return echo >= 10 ? (18 * east - 9 * north) / Math.max(1, distance) : -Infinity;
+    if (mode === "rainfall") return Math.min(95, (10 ** (echo / 10) / 200) ** .625);
+    return echo;
+  }, product.colors);
   ctx.strokeStyle = "#7aa5b57d";
   for (const fraction of [1 / 3, 2 / 3, 1]) {
     ctx.beginPath();
@@ -80,8 +96,8 @@ function planDisplay(ctx) {
   ctx.fillText("N", centerX - 5, centerY - radius + 15);
   ctx.fillText("20 km per ring", 18, 276);
 
-  ctx.fillText("dBZ", 328, 66);
-  for (const [i, [threshold, color]] of palette.entries()) {
+  ctx.fillText(product.unit, 328, 66);
+  for (const [i, [threshold, color]] of product.colors.entries()) {
     const y = 78 + i * 21;
     ctx.fillStyle = color;
     ctx.fillRect(329, y, 29, 15);
@@ -108,16 +124,16 @@ function sectionDisplay(ctx) {
   ctx.fillText("km", 18, 39);
   ctx.fillText("A · West", left, 246);
   ctx.fillText("B · East", left + width - 44, 246);
-  ctx.fillText("Same reflectivity scale as the plan view", left, 276);
+  ctx.fillText("Reflectivity in dBZ", left, 276);
 }
 
 export function createWeatherRadar(plan, section) {
   const background = document.createElement("canvas");
   background.width = canvasWidth;
   background.height = canvasHeight;
-  planDisplay(background.getContext("2d"));
   sectionDisplay(section.getContext("2d"));
   const ctx = plan.getContext("2d");
+  let product;
   let lastFrame;
 
   function update(seconds, reduced = false) {
@@ -139,6 +155,14 @@ export function createWeatherRadar(plan, section) {
     return true;
   }
 
-  update(0, true);
-  return update;
+  function setProduct(mode) {
+    if (mode === product || !Object.hasOwn(radarProducts, mode)) return;
+    product = mode;
+    planDisplay(background.getContext("2d"), mode);
+    lastFrame = undefined;
+    update(0, true);
+  }
+
+  setProduct("reflectivity");
+  return { update, setProduct };
 }
