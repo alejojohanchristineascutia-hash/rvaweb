@@ -17,15 +17,26 @@ p{margin:.45rem 0;line-height:1.45}
 .hud nav button[hidden]{display:none}
 .hud-icon{position:relative;display:block;color:#fff0d5}
 .audio-icon,.home-icon{font:1.65rem/1 "Segoe UI Symbol",system-ui,sans-serif}
-#sound-toggle[aria-pressed="false"] .audio-icon::after{content:"";position:absolute;top:51%;left:50%;width:1.25rem;height:2px;transform:translate(-50%,-50%) rotate(-44deg);border-radius:2px;background:currentColor;box-shadow:0 -2px #202823}
-.folded-map-icon{display:flex;width:1.25rem;height:.91rem}
-.folded-map-icon i{flex:1;border:1px solid currentColor;transform:skewY(-18deg)}
-.folded-map-icon i:nth-child(2){transform:skewY(18deg);border-left:0;border-right:0}
+#music-controls{position:absolute;top:3.25rem;right:0;width:min(15rem,88vw);padding:.75rem;background:#202823ef;border:1px solid var(--line);border-radius:.55rem;pointer-events:auto}
+#music-controls label{font-size:.86rem}
+.music-volume-row{display:flex;align-items:center;gap:.55rem}
+#music-volume{width:100%;accent-color:var(--accent)}
+#music-level{min-width:3ch;font-size:.8rem}
+body{--minimap-width:clamp(7.5rem,22vw,13rem);--minimap-top:1rem;--minimap-left:1rem}
+#map-button{position:fixed;top:var(--minimap-top);left:var(--minimap-left);width:var(--minimap-width);padding:.18rem .22rem .3rem;background:#1828239e;border-color:#dbc28b89;border-radius:.55rem;box-shadow:0 2px 8px #0004;color:#fff3db}
+#minimap-location{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.12rem .25rem 0;font:600 .8rem/1rem system-ui,sans-serif}
+#map-button.map-highlight{outline:2px solid #fbd79a;outline-offset:2px;box-shadow:0 0 1rem #f5bc6477}
+#minimap-canvas{display:block;width:100%;aspect-ratio:1.35;opacity:.85;pointer-events:none}
+#minimap-hint{position:fixed;top:calc(var(--minimap-top) + var(--minimap-width) / 1.35 + 2.1rem);left:var(--minimap-left);margin:0;max-width:min(16rem,75vw);padding:.55rem .7rem;border:1px solid #ffe4ad;border-radius:.45rem;background:#f4d69f;color:#292619;font-size:.85rem;font-weight:700;box-shadow:0 4px 14px #0008;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media(max-width:440px){
+  body{--minimap-top:3.85rem;--minimap-left:.6rem}
+}
 .exhibits-icon{display:grid;width:1.15rem;height:1.15rem;grid-template-columns:repeat(2,1fr);gap:3px}
 .exhibits-icon i{border:1px solid currentColor;border-radius:1px}
 .hud nav select{height:2.8rem;pointer-events:auto}
 #lobby-button[hidden],#sound-toggle[hidden],#place-action[hidden],#tour-status[hidden],#voice-caption[hidden],#browse[hidden]{display:none}
-#tour-status{position:fixed;top:5.1rem;left:1rem;max-width:min(36rem,90vw);padding:.48rem .65rem;background:#202823ee;border:1px solid var(--line);pointer-events:none;font-size:.84rem}
+#tour-status{position:fixed;top:calc(var(--minimap-top) + var(--minimap-width) / 1.35 + 2.1rem);left:var(--minimap-left);max-width:min(36rem,90vw);padding:.48rem .65rem;background:#202823ee;border:1px solid var(--line);pointer-events:none;font-size:.84rem}
+#minimap-hint:not([hidden]) ~ #tour-status{margin-top:3rem}
 .mode-choices{display:flex;flex-wrap:wrap;gap:.47rem;align-items:center}
 .mode-choices [aria-pressed="true"]{background:#d8bd87;color:#26231b}
 #weather-radar{width:min(94vw,62rem)}
@@ -78,7 +89,8 @@ p{margin:.45rem 0;line-height:1.45}
 .walk-location{grid-column:2;justify-self:center;display:grid;justify-items:center;gap:.12rem;text-align:center;min-width:7.3rem;max-width:min(15rem,65vw);padding:.4rem .84rem;border:1px solid #fbebc166;border-radius:.65rem;background:#20312a9e;backdrop-filter:blur(6px);box-shadow:0 4px 16px #0004;color:#fff8e8}
 .walk-location span{color:#f5dfb9;font-size:.68rem}
 .walk-location strong{font:1rem/1.15 Georgia,serif}
-.visitor-controls .touch-actions button{display:grid;place-items:center;width:clamp(2.75rem,7vw,3.4rem);aspect-ratio:1;padding:0;background:#302a22;font:1.75rem/1 "Segoe UI Symbol",system-ui,sans-serif}
+.visitor-controls .touch-actions button{display:grid;place-items:center;width:clamp(3.7rem,14vw,4.6rem);aspect-ratio:1;padding:0;background:#302a22;font:2.15rem/1 "Apple Color Emoji","Segoe UI Emoji",sans-serif}
+.touch-actions button:active{background:#514333}
 .visitor-controls .touch-actions{justify-self:end;pointer-events:auto}
 .touch-actions button{touch-action:none}
 #guide{bottom:5.55rem}
@@ -96,7 +108,15 @@ p{margin:.45rem 0;line-height:1.45}
   #voice-caption{bottom:9.2rem}
   #route-guide{top:8.1rem;right:.6rem;width:min(21rem,calc(100% - 1.2rem))}
 }
-@media(pointer:coarse){.movement-pad{display:block}.key-controls{display:none}}
+@media(pointer:coarse){
+  .movement-pad{display:block}
+  .key-controls{display:none}
+  #view,.hud,.visitor-controls,#map-button,#guide,#prompt,#voice-caption,#tour-status,#route-guide,.weather-launch-hud{
+    -webkit-touch-callout:none;
+    -webkit-user-select:none;
+    user-select:none;
+  }
+}
 dialog{border:1px solid var(--line);color:inherit;background:var(--panel);border-radius:4px;padding:1.45rem;box-shadow:0 22px 90px #0007;width:min(94vw,44rem);max-height:90dvh;overflow:auto}
 dialog::backdrop{background:#12100cd4}
 #garden-credits{width:min(94vw,56rem)}

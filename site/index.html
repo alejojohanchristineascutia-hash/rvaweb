@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Beyond the Clouds</title>
-<link rel="stylesheet" href="./museum.css?v=balloon-sounding">
+<link rel="stylesheet" href="./museum.css?v=sir-uno-relief">
 </head>
 <body>
 <main id="view" aria-label="First-person 3D gallery"></main>
@@ -15,20 +15,29 @@
       <option value="noon">Noon</option>
       <option value="night" selected>Night</option>
     </select>
-    <button id="sound-toggle" type="button" aria-label="Audio" aria-pressed="false" title="Enable audio" hidden>
+    <button id="sound-toggle" type="button" aria-label="Background music" aria-expanded="false" aria-controls="music-controls" title="Background music" hidden>
       <span class="hud-icon audio-icon" aria-hidden="true">♪</span>
     </button>
+    <div id="music-controls" hidden>
+      <label for="music-volume">Ang Pasko Ay Sumapit</label>
+      <div class="music-volume-row">
+        <input id="music-volume" type="range" min="0" max="100" value="10" aria-label="Background music volume">
+        <output id="music-level" for="music-volume">10%</output>
+      </div>
+    </div>
     <button id="lobby-button" type="button" aria-label="Lobby" title="Lobby" hidden>
       <span class="hud-icon home-icon" aria-hidden="true">⌂</span>
-    </button>
-    <button id="map-button" type="button" aria-label="Map" aria-haspopup="dialog" title="Map" hidden>
-      <span class="hud-icon folded-map-icon" aria-hidden="true"><i></i><i></i><i></i></span>
     </button>
     <button id="directory-button" type="button" aria-label="Exhibits" aria-haspopup="dialog" title="Exhibits" disabled>
       <span class="hud-icon exhibits-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
     </button>
   </nav>
 </header>
+<button id="map-button" type="button" aria-label="Map" aria-haspopup="dialog" hidden>
+  <canvas id="minimap-canvas" aria-hidden="true"></canvas>
+  <span id="minimap-location" aria-hidden="true">Front Plaza</span>
+</button>
+<p id="minimap-hint" role="status" hidden>Tap or click the minimap to teleport.</p>
 <section id="startup" aria-labelledby="startup-title" role="status">
   <h2 id="startup-title">Starting the museum</h2>
   <p id="startup-message">If this stays on screen, open the museum with the Windows launcher or visit the published site.</p>
@@ -58,8 +67,7 @@
     </div>
   </div>
   <div class="touch-actions" id="touch-actions" hidden>
-    <button data-move="ShiftLeft" aria-label="Hold to sprint" title="Hold to sprint"><span aria-hidden="true">⇈</span></button>
-    <button id="touch-open" aria-label="Interact" title="Interact"><span aria-hidden="true">✦</span></button>
+    <button data-move="ShiftLeft" aria-label="Hold to sprint" title="Hold to sprint"><span aria-hidden="true">🏃</span></button>
   </div>
 </div>
 <aside id="route-guide" hidden aria-label="Walking directions">
@@ -96,7 +104,7 @@
 <dialog id="museum-quick-guide" aria-labelledby="quick-guide-title" aria-describedby="quick-guide-intro">
   <header class="quick-guide-heading">
     <h2 id="quick-guide-title">Explore the museum</h2>
-    <p id="quick-guide-intro">Open the map to jump to any room.</p>
+    <p id="quick-guide-intro">The minimap follows you as you walk. Click or tap it, then choose a room or landmark to teleport there.</p>
   </header>
   <ul class="quick-guide-places">
     <li><span aria-hidden="true">✦</span><strong>Front Plaza</strong><small>Meet the visitors and follow the path inside.</small></li>
@@ -272,7 +280,7 @@
   } else {
     const museum = document.createElement("script");
     museum.type = "module";
-    museum.src = "./museum.js?v=balloon-launch-notice";
+    museum.src = "./museum.js?v=visible-gallery-approach";
     museum.addEventListener("error", () => {
       document.getElementById("welcome").close();
       startupTitle.textContent = "The museum files could not load";
