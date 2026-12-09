@@ -301,7 +301,7 @@ try {
   byId("touch-actions").hidden = !touch;
   movementGuide.textContent = touch
     ? "Drag to look · Hold Sprint while moving · Tap a sign or exhibit"
-    : "WASD to walk · Shift to sprint · E to interact · Esc to release mouse";
+    : "WASD to walk · Use the mouse or arrow keys to look · E to interact · Esc to release mouse";
   byId("welcome-help").hidden = true;
 } catch (error) {
   console.error(error);
@@ -4767,8 +4767,6 @@ function createGallery(THREE) {
   });
   let route;
   let joystick = { right: 0, forward: 0 };
-  let buttonWalk = 0;
-  let walkTime = 0;
 
   function position() {
     const { x, y, z } = camera.position;
@@ -4848,9 +4846,7 @@ function createGallery(THREE) {
   }
 
   function walk(dt) {
-    walkTime = Math.max(0, walkTime - dt);
-    const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS")) +
-      joystick.forward + (walkTime ? buttonWalk : 0);
+    const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS")) + joystick.forward;
     const strafe = Number(keys.has("KeyD")) - Number(keys.has("KeyA")) + joystick.right;
     if (!forward && !strafe) return;
     if (!movementGuide.hidden) movementGuide.hidden = true;
@@ -4880,11 +4876,7 @@ function createGallery(THREE) {
   const resetPad = bindMovementPad(byId("movement-pad"), (right, forward) => { joystick = { right, forward }; });
   function stopControls() {
     resetPad();
-    walkTime = 0;
   }
-  byId("walk-forward").addEventListener("click", () => { buttonWalk = 1; walkTime = .36; });
-  byId("walk-back").addEventListener("click", () => { buttonWalk = -1; walkTime = .36; });
-  byId("turn-around").addEventListener("click", () => { yaw += Math.PI; pitch = 0; });
   function cancelRoute() {
     route = undefined;
     routeMarkers.forEach(marker => { marker.visible = false; });
