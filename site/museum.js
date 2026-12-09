@@ -1,6 +1,6 @@
-import { title, subtitle, dialogueLines } from "./museum-config.js";
-import { rooms } from "./rooms/index.js?v=cmm-cloud-model";
-import { drawMuseumMap } from "./museum-map.js?v=balloon-sounding";
+import { title, subtitle, dialogueLines, moonGateLocation } from "./museum-config.js?v=moon-gate";
+import { rooms } from "./rooms/index.js?v=poster-previews";
+import { drawMuseumMap } from "./museum-map.js?v=moon-gate";
 import { createWeatherRadar, radarProducts } from "./weather-radar.js?v=weather-station";
 import { createWeatherSounding } from "./weather-sounding.js";
 import { createNewsletterReader } from "./newsletter-reader.js";
@@ -96,6 +96,7 @@ roomSelect.addEventListener("change", renderDirectory);
 
 function updateLocation() {
   byId("walk-location").textContent = currentLocation;
+  byId("minimap-location").textContent = currentLocation;
 }
 
 function renderDirectory() {
@@ -199,6 +200,49 @@ for (const button of document.querySelectorAll("[data-close]")) {
 const museumMap = byId("museum-map");
 const mapFloorButtons = museumMap.querySelectorAll("[data-map-floor]");
 let mapFloor = 0;
+const minimap = byId("map-button");
+const minimapCanvas = byId("minimap-canvas");
+const minimapHint = byId("minimap-hint");
+const musicButton = byId("sound-toggle");
+const musicPanel = byId("music-controls");
+const musicSlider = byId("music-volume");
+let minimapFrame = "";
+
+function updateMinimap() {
+  if (!engine || minimap.hidden || document.hidden || document.querySelector("dialog[open]")) return;
+  const visitor = engine.position();
+  const frame = [visitor.floor, Math.round(visitor.x * 2), Math.round(visitor.z * 2),
+    Math.round(visitor.yaw * 16), minimapCanvas.clientWidth].join("/");
+  if (frame === minimapFrame) return;
+  minimapFrame = frame;
+  engine.drawMap(minimapCanvas, visitor.floor, visitor, true);
+}
+
+function showMusicControls(open) {
+  musicPanel.hidden = !open;
+  musicButton.setAttribute("aria-expanded", String(open));
+  if (open) {
+    releaseMovement();
+    musicSlider.focus();
+  }
+}
+
+musicButton.addEventListener("click", () => showMusicControls(musicPanel.hidden));
+musicPanel.addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  showMusicControls(false);
+  musicButton.focus();
+});
+document.addEventListener("pointerdown", event => {
+  if (!musicPanel.hidden && !musicPanel.contains(event.target) && !musicButton.contains(event.target)) {
+    showMusicControls(false);
+  }
+});
+musicSlider.addEventListener("input", () => {
+  const level = Number(musicSlider.value);
+  byId("music-level").value = `${level}%`;
+  engine?.setMusicVolume(level / 100);
+});
 
 function showMapFloor(floor) {
   mapFloor = floor;
@@ -208,7 +252,7 @@ function showMapFloor(floor) {
   }
   const galleries = rooms.filter(room => room.placement.floor === floor).map(room => room.name);
   const landmarks = floor ? "Second Floor, grand staircase, and garden stairs." :
-    "Front Plaza, Grand Lobby, grand staircase, reflecting pool, and the Weather Station.";
+    "Front Plaza, Moon Gate, Grand Lobby, grand staircase, reflecting pool, and the Weather Station.";
   byId("map-galleries").textContent = `${galleries.join(", ")}. ${landmarks}`;
   byId("map-location").textContent = `You are here: ${currentLocation} · ${visitor.floor ? "Second floor" : "Ground floor"}`;
   const buttons = engine.drawMap(byId("map-canvas"), floor, visitor).map(destination => {
@@ -230,8 +274,10 @@ function showMapFloor(floor) {
   byId("map-destinations").replaceChildren(...buttons);
 }
 
-byId("map-button").addEventListener("click", () => {
+minimap.addEventListener("click", () => {
   if (!engine) return;
+  minimapHint.hidden = true;
+  minimap.classList.remove("map-highlight");
   releaseMovement();
   museumMap.showModal();
   showMapFloor(engine.position().floor);
@@ -264,6 +310,14 @@ quickGuide.addEventListener("keydown", (event) => {
 });
 quickGuide.addEventListener("close", () => {
   releaseMovement();
+  minimap.hidden = false;
+  updateMinimap();
+  minimapHint.hidden = false;
+  minimap.classList.add("map-highlight");
+  window.setTimeout(() => {
+    minimapHint.hidden = true;
+    minimap.classList.remove("map-highlight");
+  }, 8000);
   movementGuide.hidden = false;
   window.setTimeout(() => { movementGuide.hidden = true; }, 6000);
 });
@@ -284,10 +338,11 @@ byId("directory-button").disabled = false;
 try {
   const THREE = await import("./vendor/three.module.min.js");
   engine = createGallery(THREE);
+  engine.prepareGraphics();
   byId("graphics-option").hidden = false;
   byId("lobby-button").hidden = false;
-  byId("map-button").hidden = false;
-  byId("sound-toggle").hidden = false;
+  musicButton.hidden = false;
+  window.setInterval(updateMinimap, 125);
   const timeSelect = byId("time-of-day");
   timeSelect.value = "night";
   timeSelect.hidden = false;
@@ -295,7 +350,6 @@ try {
     releaseMovement();
     engine.setTimeOfDay(timeSelect.value);
   });
-  byId("sound-toggle").addEventListener("click", () => engine.toggleSound());
   byId("enter").disabled = false;
   byId("visit").disabled = false;
   byId("visitor-controls").hidden = false;
@@ -386,7 +440,7 @@ function createGallery(THREE) {
   });
   let surface = "plaza";
   let standFromBench;
-  let depth, roomGroup, targets, aimed, visitors, accent, textureQueue;
+  let depth, roomGroup, targets, visitors, accent, textureQueue;
   let litWing;
   let pitch = 0, yaw = 0;
   let nextInteractionCheck = 0;
@@ -690,6 +744,7 @@ function createGallery(THREE) {
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
       texture.needsUpdate = true;
+      renderer.initTexture(texture);
       return texture;
     }).catch(error => {
       exhibitTextures.delete(url);
@@ -1197,6 +1252,32 @@ function createGallery(THREE) {
     }
     const along = Math.abs(rotation) > .5;
     markFixture(galleryFixtures, x, z, along ? .68 : span, along ? span : .68);
+    registerSeat(seat, targets, span, .72, "Sit on bench");
+  }
+
+  function registerSeat(seat, collection, width, depth, title) {
+    const target = new THREE.Mesh(new THREE.BoxGeometry(width, .9, depth),
+      new THREE.MeshBasicMaterial({ visible: false }));
+    target.position.y = .55;
+    target.userData.interaction = { title, landmark: true, activate: () => {
+      const exit = new THREE.Vector3();
+      for (const [across, forward] of [[0,.85],[0,1.15],[0,1.55],[0,1.95],[0,-.85],[0,-1.15],
+        [width / 2 + .4,0],[-width / 2 - .4,0]]) {
+        seat.localToWorld(exit.set(across, 0, forward));
+        const destination = safePlace(exit.x, exit.z);
+        if (!destination) continue;
+        standFromBench = exit.setY(destination.y + 1.67);
+        break;
+      }
+      if (exit !== standFromBench) return;
+      releaseMovement();
+      const direction = seat.getWorldDirection(new THREE.Vector3());
+      camera.position.copy(seat.localToWorld(new THREE.Vector3(0, 1.16, .08)));
+      yaw = Math.atan2(-direction.x, -direction.z);
+      pitch = .02;
+    } };
+    seat.add(target);
+    collection.push(target);
   }
 
   function pictureWash(mount, w, h, color, front = false) {
@@ -1975,6 +2056,37 @@ function createGallery(THREE) {
     });
   }
 
+  const shellBox = new THREE.BoxGeometry(1, 1, 1);
+  function batchGalleryShell(group) {
+    const batches = new Map();
+    for (const mesh of group.children) {
+      if (!mesh.isMesh || mesh.geometry.type !== "BoxGeometry" ||
+          mesh.material.map || mesh.material.bumpMap) continue;
+      const material = mesh.material;
+      const key = [material.type, material.color.getHex(), mesh.castShadow, mesh.receiveShadow].join("/");
+      if (!batches.has(key)) batches.set(key, []);
+      batches.get(key).push(mesh);
+    }
+    const size = new THREE.Vector3();
+    for (const parts of batches.values()) {
+      if (parts.length < 2) continue;
+      const [first] = parts;
+      const batch = new THREE.InstancedMesh(shellBox, first.material, parts.length);
+      batch.castShadow = first.castShadow;
+      batch.receiveShadow = first.receiveShadow;
+      parts.forEach((part, index) => {
+        const { width, height, depth } = part.geometry.parameters;
+        part.updateMatrix();
+        batch.setMatrixAt(index, part.matrix.scale(size.set(width, height, depth)));
+        part.removeFromParent();
+        part.geometry.dispose();
+        if (part !== first) part.material.dispose();
+      });
+      batch.computeBoundingSphere();
+      group.add(batch);
+    }
+  }
+
   function buildWing(wing) {
     const { index, floor, side, z, layout } = wing;
     const room = rooms[index];
@@ -1992,6 +2104,7 @@ function createGallery(THREE) {
     targets = wing.targets;
     textureQueue = wing.textureQueue;
     furnishRoom(room, look);
+    batchGalleryShell(roomGroup);
     box(1.78, .92, .12, 2.80, 1.52, .20, walnut, roomGroup);
     const description = label(room.name, 1.65, .76, roomGroup, 57, false, room.entranceDescription);
     description.position.set(2.80, 1.52, .272);
@@ -2002,27 +2115,12 @@ function createGallery(THREE) {
     wing.group.add(wing.exhibits);
     roomGroup = wing.exhibits;
     displayGallery(wing, room, look);
+    wing.exhibitBounds = new THREE.Box3().setFromObject(wing.exhibits).expandByScalar(2);
   }
 
   function syncWingVisibility() {
-    const { x, z } = camera.position;
-    const inFront = z > hallZ + 1 && Math.abs(x) < hallX - 1;
     for (const wing of wings) {
-      if (!inFront) {
-        wing.exhibits.visible = true;
-        continue;
-      }
-      // The opaque front wall leaves only the central arch open to the galleries.
-      // Project the wing's corners onto that wall to keep any possible view through the arch.
-      let left = Infinity, right = -Infinity;
-      for (const cornerX of [wing.side * hallX, wing.side * (hallX + wing.depth)]) {
-        for (const cornerZ of [wing.z - width / 2, wing.z + width / 2]) {
-          const projected = x + (cornerX - x) * (z - hallZ) / (z - cornerZ);
-          left = Math.min(left, projected);
-          right = Math.max(right, projected);
-        }
-      }
-      wing.exhibits.visible = left <= 3.55 && right >= -3.55;
+      wing.exhibits.visible = wing.index === currentRoom || viewFrustum.intersectsBox(wing.exhibitBounds);
     }
   }
 
@@ -2052,13 +2150,15 @@ function createGallery(THREE) {
     const activeWing = wings[currentRoom];
     let wing = activeWing?.textureQueue.length ? activeWing : undefined;
     if (!wing) {
-      // The doorway is at the wing origin. Look ahead only on the visitor's floor.
-      let closestDoor = 7 ** 2;
+      // Prefetch visible rooms from the approach, with a shorter radius for rooms behind the visitor.
+      let bestPriority = Infinity;
       for (const candidate of wings) {
         if (!candidate.textureQueue.length || Math.abs(player.y - (candidate.floor * upperY + 1.67)) > 2.2) continue;
         const distance = (player.x - candidate.side * hallX) ** 2 + (player.z - candidate.z) ** 2;
-        if (distance >= closestDoor) continue;
-        closestDoor = distance;
+        if (distance >= (candidate.exhibits.visible ? 26 ** 2 : 13 ** 2)) continue;
+        const priority = distance + (candidate.prefetchedTextures ?? 0) * 28;
+        if (priority >= bestPriority) continue;
+        bestPriority = priority;
         wing = candidate;
       }
       wing ??= tourTextureWing?.textureQueue.length ? tourTextureWing : undefined;
@@ -2067,14 +2167,15 @@ function createGallery(THREE) {
     let nearest = 0;
     let distance = Infinity;
     wing.textureQueue.forEach(({ mesh }, index) => {
-      const candidate = player.distanceToSquared(mesh.getWorldPosition(texturePosition));
+      const candidate = player.distanceToSquared(texturePosition.setFromMatrixPosition(mesh.matrixWorld));
       if (candidate < distance) {
         nearest = index;
         distance = candidate;
       }
     });
     const [entry] = wing.textureQueue.splice(nearest, 1);
-    nextTextureStart = now + 100;
+    if (wing !== activeWing) wing.prefetchedTextures = (wing.prefetchedTextures ?? 0) + 1;
+    nextTextureStart = now + (wing === activeWing ? 100 : 150);
     loadExhibitTexture(entry);
   }
 
@@ -2285,6 +2386,23 @@ function createGallery(THREE) {
   const lanterns = [];
   const lamps = [];
   const siteLights = [];
+  const lightsOutsideView = [];
+
+  function syncVisibleSiteLights() {
+    let visibleCount = 0;
+    lightsOutsideView.length = 0;
+    for (const { light, range } of siteLights) {
+      light.visible = viewFrustum.intersectsSphere(range);
+      if (light.visible) visibleCount++;
+      else lightsOutsideView.push(light);
+    }
+    // Lights outside the view contribute no visible lighting. Round up the active count
+    // so each individual light entering or leaving doesn't require a new shader variant.
+    const padding = (4 - visibleCount % 4) % 4;
+    for (let index = 0; index < Math.min(padding, lightsOutsideView.length); index++) {
+      lightsOutsideView[index].visible = true;
+    }
+  }
   const poolRings = [];
   let water, fountainOn = true, worldTime = 0, parolTime = 0;
   const outdoorStone = 0xcdc0a8, carvedWood = 0x67462e, shell = 0xe5ccb0;
@@ -2636,7 +2754,7 @@ function createGallery(THREE) {
     }
   }
 
-  function gardenBench(parent, x, z, angle, interact = false) {
+  function gardenBench(parent, x, z, angle) {
     const seat = new THREE.Group();
     seat.position.set(x, 0, z);
     seat.rotation.y = angle;
@@ -2649,19 +2767,51 @@ function createGallery(THREE) {
     }
     const parallel = Math.abs(Math.cos(angle)) > .5;
     parkBlocks.push({ x, z, rx: parallel ? 1.37 : .56, rz: parallel ? .56 : 1.37 });
-    if (interact) {
-      const target = new THREE.Mesh(new THREE.BoxGeometry(2.28, .85, .71), new THREE.MeshBasicMaterial({ visible: false }));
-      target.position.y = .52;
-      target.userData.interaction = { title: "Rest on bench", landmark: true, activate: () => {
-        const sitY = groundLevel(x,z);
-        const sx = x + Math.sin(angle) * .88, sz = z + Math.cos(angle) * .88;
-        camera.position.set(x + Math.sin(angle) * .11, sitY + 1.12, z + Math.cos(angle) * .11);
-        standFromBench = new THREE.Vector3(sx, groundLevel(sx,sz) + 1.67, sz);
-        yaw = angle + Math.PI;
-        pitch = .02;
-      } };
-      seat.add(target);
-      siteObjects.push(target);
+    registerSeat(seat, siteObjects, 2.28, .71, "Sit on bench");
+  }
+
+  function buildMoonGate(parent) {
+    const { x, z } = moonGateLocation;
+    paving(parent, "plaza", 24, 3.6, x + 9.1, .008, z + 5.0, 2.6);
+    paving(parent, "marble", 14, 13, x, .016, z + .5, 2.6);
+
+    const gate = new THREE.Group();
+    gate.position.set(x, 0, z);
+    parent.add(gate);
+    const profile = new THREE.Shape();
+    profile.moveTo(-4.63, .14);
+    profile.lineTo(-4.63, 3.36);
+    profile.bezierCurveTo(-4.63, 10.45, 4.63, 10.45, 4.63, 3.36);
+    profile.lineTo(4.63, .14);
+    profile.lineTo(3.63, .14);
+    profile.lineTo(3.63, 3.36);
+    profile.bezierCurveTo(3.63, 8.95, -2.47, 8.19, -2.47, 3.36);
+    profile.lineTo(-2.47, .14);
+    profile.closePath();
+    const moon = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, {
+      depth: .59, steps: 1, curveSegments: 28, bevelEnabled: true,
+      bevelThickness: .10, bevelSize: .10, bevelSegments: 2,
+    }), new THREE.MeshStandardMaterial({
+      color: 0xf4dfb3, roughness: .43, metalness: .12, emissive: 0xc2934a, emissiveIntensity: .19,
+    }));
+    moon.position.z = -.30;
+    gate.add(moon);
+    const rim = new THREE.CubicBezierCurve3(new THREE.Vector3(-4.29, 3.36, .405),
+      new THREE.Vector3(-4.29, 9.98, .405), new THREE.Vector3(4.30, 9.98, .405),
+      new THREE.Vector3(4.30, 3.36, .405));
+    const trim = addMesh(new THREE.TubeGeometry(rim, 48, .038, 6, false), 0xd5aa5e, gate, true);
+    trim.material.emissive.setHex(0xb98948);
+    trim.material.emissiveIntensity = .48;
+    for (const [offset, baseWidth] of [[-3.56, 2.55], [4.13, 1.41]]) {
+      box(baseWidth, .21, 1.14, offset, .105, 0, darkStone, gate);
+      parkBlocks.push({ x: x + offset, z, rx: baseWidth / 2 + .08, rz: .73 });
+    }
+    const sign = label("Moon Gate", 1.88, .32, gate, 48);
+    sign.position.set(-3.56, .83, .42);
+    for (const side of [-1, 1]) {
+      gardenBench(parent, x + side * 6, z + 1.65, -side * Math.PI / 2);
+      placeBollard(parent, x + side * 5.15, z + 4.1);
+      lightMarker(parent, x + side * 3.35, .65, z + 1.45, 8, 17, 0xffdfae);
     }
   }
 
@@ -3021,18 +3171,18 @@ function createGallery(THREE) {
       paving(garden, "marble", 3.8, 10.9, side * 5.7, -.009, -19.9, 2.1);
       gardenBed(garden, side * 10.7, 29.2, 9.1);
       gardenBed(garden, side < 0 ? -21.0 : 30.8, side < 0 ? -27.5 : -31.2, 9.3);
-      gardenBed(garden, side * 19.4, 34.8, 7.8);
-      gardenBench(garden, side * 7.72, 26.0, -side * Math.PI / 2, true);
-      gardenBench(garden, side * 12.24, -34.4, -side * Math.PI / 2, true);
-      gardenBench(garden, side * 15.4, -22.5, Math.PI, true);
+      gardenBed(garden, side < 0 ? -19.4 : 20.7, 34.8, 7.8);
+      gardenBench(garden, side * 7.72, 26.0, -side * Math.PI / 2);
+      gardenBench(garden, side * 12.24, -34.4, -side * Math.PI / 2);
+      gardenBench(garden, side * 15.4, -22.5, Math.PI);
       for (const [x, z, size, palm] of [
         [9.8, 20.9, .90, true], [17.3, 24.3, 1.14, false], [19.8, 41.5, 1.1, true],
-        [11.8, 44.6, .93, false], [23.2, 28.8, 1.23, false], [23.2, 17.9, 1.04, true],
+        [23.2, 17.9, 1.04, true],
         [16.8, -19.8, 1.02, false], [23.2, -27.7, 1.28, false], [20.9, -44.1, 1.16, true],
         [13.8, -46.0, 1.09, false], [23.6, -48.7, 1.37, false],
       ]) {
         const nearExhibits = side < 0 && (z === -44.1 || z === -46.0);
-        if (side > 0 && (z === -27.7 || z === -44.1)) continue;
+        if (side > 0 && (z === -27.7 || z === -44.1 || z === 41.5)) continue;
         gardenTree(garden, side * x, nearExhibits ? z - 4.2 : z, size, palm);
       }
       for (const z of [23.4, 30.4, 37.6, 44.8]) placeBollard(garden, side * 4.65, z);
@@ -3042,9 +3192,10 @@ function createGallery(THREE) {
     }
 
     plazaInlay(garden);
+    buildMoonGate(garden);
     for (const side of [-1, 1]) {
-      gardenBed(garden, side * 13.85, 36.75, 2.55);
-      gardenBench(garden, side * 8.85, 38.75, -side * Math.PI / 2, true);
+      if (side < 0) gardenBed(garden, -13.85, 36.75, 2.55);
+      gardenBench(garden, side < 0 ? -8.85 : 17.8, side < 0 ? 38.75 : 40.2, -side * Math.PI / 2);
     }
 
     paving(garden, "plaza", 10.0, 5.8, 12.7, -.004, 40.2, 2.05);
@@ -3054,7 +3205,7 @@ function createGallery(THREE) {
     // Recess the shaded seats along the west side of the pool.
     for (const z of [-29.8, -37.8]) {
       paving(garden, "plaza", 3.4, 3.5, -14.25, -.017, z, 2);
-      gardenBench(garden, -14.75, z, Math.PI / 2, true);
+      gardenBench(garden, -14.75, z, Math.PI / 2);
       gardenTree(garden, -17.2, z - .8, .87);
       placeBollard(garden, -13.6, z - 1.35);
     }
@@ -3377,30 +3528,34 @@ function createGallery(THREE) {
       }
       for (const z of [-41, -30, 30, 41]) {
         const treeZ = side < 0 && z === -30 ? -36 : z;
-        gardenTree(parent, side * 33.5, treeZ, 1.06 + (z < 0 ? .11 : 0), z > 0);
-        gardenTree(parent, side * 46.2, z + 4.7, 1.30, false);
+        if (side < 0 && z === 30) gardenTree(parent, -22.9, 29.8, 1.06, true);
+        else gardenTree(parent, side * 33.5, treeZ, 1.06 + (z < 0 ? .11 : 0), z > 0);
+        if (z === -41 || z === 41) gardenTree(parent, side * 46.2, z + 4.7, 1.30, false);
       }
       for (const z of [-32,-19, 1, 18, 31]) placeBollard(parent, side * 44.8, z);
       for (const z of [25.5, 29.8, 34.15, 38.45, 42.9]) {
         box(2.45, .26, .28, side * 5.2, .10, z, outdoorStone, parent);
       }
     }
-    gardenTree(parent, -6.1, 50.0, 1.67, false);
-    gardenTree(parent, 6.8, 50.1, 1.58, false);
     paving(parent, "marble", 13, 11, -34, .006, 28.5, 2.2);
-    gardenBench(parent, -29.8, 32.2, .2, true);
-    gardenBench(parent, -38.3, 32.2, -.2, true);
+    for (const x of [-34.35, -29.2]) {
+      const z = 32.2;
+      gardenBench(parent, x, z, Math.atan2(-31.7 - x, 25.36 - z));
+    }
+    const sculptureX = -25.5, sculptureZ = 32.2;
+    paving(parent, "marble", 4.8, 4.8, sculptureX, .013, sculptureZ, 2.2);
     const sculpture = new THREE.Group();
-    sculpture.position.set(-34, 0, 28.2);
+    sculpture.position.set(sculptureX, 0, sculptureZ);
     parent.add(sculpture);
     box(2.4, .28, 2.4, 0, .14, 0, outdoorStone, sculpture);
     cylinder(.64, .85, .78, carvedWood, sculpture).position.y = .65;
     const figure = addMesh(new THREE.TorusKnotGeometry(.91, .19, 76, 11, 2, 3), 0xb58a54, sculpture, true);
     figure.position.y = 2.00;
     figure.rotation.x = -.56;
-    parkBlocks.push({ x: -34, z: 28.2, rx: 1.43, rz: 1.43 });
-    marker(parent, -32.3, 31.48, 0, "Sculpture Court",
+    parkBlocks.push({ x: sculptureX, z: sculptureZ, rx: 1.43, rz: 1.43 });
+    marker(parent, sculptureX + 1.65, sculptureZ + 1.45, 0, "Sculpture Court",
       "The bronze form traces three paths around an open center. Follow the covered walk to reach the rear garden.");
+    lightMarker(parent, sculptureX, 1.3, sculptureZ + 1.8, 6, 14);
     paving(parent, "plaza", 4.0, 10.2, -14.8, .012, -49.0, 1.7);
     walkwayStructure(parent, -22.3, -28.2, 8.8);
     for (let i = 0; i < 3; i++) {
@@ -4175,10 +4330,68 @@ function createGallery(THREE) {
     parkBlocks.push({x:-31.7,z:25.36,rx:2.97,rz:1.64});
   }
 
+  function buildSirUnoSculpture(parent) {
+    const x = 11.8, z = 35.7;
+    const item = rooms.find(room => room.id === "reading-room").items.find(art => art.title === "With Sir Uno");
+    const monument = new THREE.Group();
+    monument.name = "sana uno sa rva <3";
+    monument.position.set(x, 0, z);
+    monument.scale.setScalar(1.3);
+    parent.add(monument);
+    paving(parent, "marble", 11.4, 7.4, x, .016, z + 1.25, 2);
+    parkBlocks.push({ x, z, rx: 5.25, rz: 1.70 });
+    box(7.94, .23, 2.45, 0, .115, 0, darkStone, monument);
+    box(7.58, .72, 1.76, 0, .55, 0, 0x314c50, monument);
+    box(7.63, .11, 1.8, 0, .96, 0, brass, monument);
+    box(6.85, 4.03, .48, 0, 3.01, 0, 0x263b42, monument);
+    box(6.61, 3.79, .088, 0, 3.01, .25, brass, monument);
+    for (const side of [-1, 1]) {
+      cylinder(.18, .27, 3.94, brass, monument).position.set(side * 3.53, 2.98, 0);
+      const finial = addMesh(new THREE.SphereGeometry(.22, 16, 12), 0xd5ad68, monument, true);
+      finial.position.set(side * 3.53, 5.03, 0);
+    }
+    const portrait = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.60),
+      new THREE.MeshBasicMaterial({ color: 0x314c50 }));
+    portrait.position.set(0, 3.01, .305);
+    textures.load(item.url, texture => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      portrait.material.map = texture;
+      portrait.material.color.setHex(0xffffff);
+      portrait.material.needsUpdate = true;
+    });
+    interactiveObject(monument, portrait, "View the original Sir Uno photo", () => openArtwork(item), false);
+
+    const plaque = document.createElement("canvas");
+    plaque.width = 768;
+    plaque.height = 96;
+    const pen = plaque.getContext("2d");
+    pen.fillStyle = "#1b3033";
+    pen.fillRect(0, 0, plaque.width, plaque.height);
+    pen.strokeStyle = "#b78d53";
+    pen.lineWidth = 3;
+    pen.strokeRect(3, 3, 762, 90);
+    pen.font = "bold 55px Georgia";
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    pen.fillStyle = "#725338";
+    pen.fillText(monument.name, 385, 54);
+    pen.fillStyle = "#ffdfa5";
+    pen.fillText(monument.name, 384, 49);
+    const inscription = new THREE.CanvasTexture(plaque);
+    inscription.colorSpace = THREE.SRGBColorSpace;
+    box(6.05, .70, .11, 0, .57, .88, brass, monument);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(5.94, .61),
+      new THREE.MeshBasicMaterial({ map: inscription }));
+    plate.position.set(0, .57, .943);
+    monument.add(plate);
+    lightMarker(parent, x, 2.4, z + 3.2, 8, 19, 0xffdfab);
+  }
+
   function buildFestival(parent) {
     karinderya(parent,-16.5,32.9,"red","bumbong","Puto Bumbong");
-    karinderya(parent,16.35,29.0,"green","kakanin","Mga Kakanin");
-    karinderya(parent,16.65,40.45,"red","bibingka","Bibingka sa Uling",-Math.PI / 2);
+    karinderya(parent,26.4,29.0,"green","kakanin","Mga Kakanin",-Math.PI / 2);
+    karinderya(parent,23.95,40.45,"red","bibingka","Bibingka sa Uling",-Math.PI / 2);
+    buildSirUnoSculpture(parent);
     haranaCorner(parent);
     for(const side of [-1,1]) {
       const z=25.05;
@@ -4240,8 +4453,9 @@ function createGallery(THREE) {
   const music = new Audio("./audio/ang-pasko-ay-sumapit.mp3");
   music.loop=true;
   music.preload="none";
-  const musicVolume=.10;
-  music.volume=musicVolume;
+  let musicVolume = Number(musicSlider.value) / 100;
+  let musicContext, musicGain;
+  music.volume = musicVolume;
   let soundEnabled=false, entered=false, activeVoice, captionUntil=0, lastAmbient=0;
   let captionRevision=0;
   const captionBox=byId("voice-caption");
@@ -4250,11 +4464,8 @@ function createGallery(THREE) {
 
   function setSound(enabled) {
     soundEnabled=enabled;
-    const button=byId("sound-toggle");
-    button.setAttribute("aria-pressed",String(enabled));
-    button.title = enabled ? "Mute audio" : "Enable audio";
-    if(enabled) {
-      music.play().catch(() => {});
+    if (enabled) {
+      setMusicVolume(musicVolume);
     } else {
       music.pause();
       for (const { sound } of roamingAnimals) {
@@ -4264,6 +4475,35 @@ function createGallery(THREE) {
       activeVoice?.pause();
       activeVoice=undefined;
     }
+  }
+
+  function setMusicVolume(volume) {
+    musicVolume = volume;
+    if (!soundEnabled || volume === 0) {
+      music.pause();
+      return;
+    }
+    const AudioContext = window.AudioContext ?? window.webkitAudioContext;
+    if (AudioContext && !musicContext) {
+      try {
+        const context = new AudioContext();
+        const gain = context.createGain();
+        gain.connect(context.destination);
+        context.createMediaElementSource(music).connect(gain);
+        musicContext = context;
+        musicGain = gain;
+        music.volume = 1;
+      } catch {
+        // Use the media element's volume when Web Audio is unavailable.
+      }
+    }
+    if (musicGain) {
+      musicGain.gain.value = volume;
+      if (musicContext.state !== "running") musicContext.resume().catch(() => {});
+    } else {
+      music.volume = volume;
+    }
+    if (entered && music.paused) music.play().catch(() => {});
   }
 
   function startSound() {
@@ -4309,14 +4549,13 @@ function createGallery(THREE) {
     if(!entered) return;
     const now=performance.now();
     if(now>captionUntil && !activeVoice && !captionBox.hidden) captionBox.hidden=true;
-    if(!soundEnabled) return;
-    let nearBusker=0;
-    if(buskerSite) {
-      buskerSite.getWorldPosition(actorPoint);
-      nearBusker=Math.max(0,1-camera.position.distanceTo(actorPoint)/14);
+    if (musicVolume > 0 && !music.paused) {
+      const gain = musicGain?.gain;
+      const level = musicVolume * (activeVoice ? .5 : 1);
+      if (gain) gain.value += .20 * (level - gain.value);
+      else music.volume += .20 * (level - music.volume);
     }
-    const level=activeVoice ? musicVolume*.5 : musicVolume + nearBusker*.02;
-    music.volume+=.20*(level-music.volume);
+    if(!soundEnabled) return;
     if(now-lastAmbient<14500 || modalOpen() || ["upper","balcony","stairs"].includes(surface)) return;
     let nearest, distance=6.2;
     for(const actor of plazaActors) {
@@ -4560,6 +4799,7 @@ function createGallery(THREE) {
         box(.077, .71, .080, post * .415, .36, .372, wood, chair);
         box(.122, .07, .84, post * .455, .727, -.014, wood, chair);
       }
+      registerSeat(chair, siteObjects, .95, .90, "Sit on chair");
     }
     const top = cylinder(.369, .369, .106, wood, nook);
     top.position.set(0, .61, .31);
@@ -4837,6 +5077,8 @@ function createGallery(THREE) {
       plaza: "Front Plaza", garden: "Rear Garden", upper: "Second Floor", stairs: "Grand Staircase",
       balcony: "Garden Balcony", "garden-stairs": "Garden Staircase", "covered-walk": "Covered Walk",
     };
+    if (surface === "plaza" && Math.abs(camera.position.x - moonGateLocation.x) < 7 &&
+        Math.abs(camera.position.z - moonGateLocation.z) < 9.5) places.plaza = "Moon Gate";
     const atStation = surface === "garden" &&
       Math.abs(camera.position.x - weatherStation.x) < weatherStation.halfDepth &&
       Math.abs(camera.position.z - weatherStation.z) < weatherStation.halfWidth;
@@ -4870,6 +5112,7 @@ function createGallery(THREE) {
 
     const spawns = {
       "front-plaza": { x: 0, z: 44, surface: "plaza" },
+      "moon-gate": { x: moonGateLocation.x + .55, z: moonGateLocation.z + 8.6, surface: "plaza" },
       "rear-garden": { x: 0, z: -22.6, surface: "garden" },
       "garden-sculpture": { x: sculptureLocation.x, z: sculptureLocation.z + 9.4, surface: "garden" },
       "garden-exhibits": { ...gardenExhibits, surface: "garden" },
@@ -5100,7 +5343,11 @@ function createGallery(THREE) {
       button.addEventListener(type, () => keys.delete(button.dataset.move));
     }
   }
-  byId("touch-open").addEventListener("click", () => aimed?.activate());
+  if (touch) {
+    for (const control of [canvas, byId("visitor-controls")]) {
+      control.addEventListener("contextmenu", event => event.preventDefault());
+    }
+  }
 
   function hitInteraction(position) {
     ray.setFromCamera(position, camera);
@@ -5342,10 +5589,22 @@ function createGallery(THREE) {
   byId("open-weather-radar").addEventListener("click", openRadar);
   byId("open-weather-sounding").addEventListener("click", openSounding);
   camera.position.set(0, groundLevel(0,47.25) + 1.67, 47.25);
+  yaw = touch ? -.58 : -.43;
   pitch = .065;
   setTimeOfDay("night");
   buildStaticBatches();
   for (const { light, range } of siteLights) light.getWorldPosition(range.center);
+  function updateView() {
+    camera.rotation.set(pitch, yaw, 0);
+    camera.updateMatrixWorld();
+    viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    syncVisibleSiteLights();
+    syncWingVisibility();
+  }
+  function prepareGraphics() {
+    updateView();
+    renderer.compileAsync(scene, camera).catch(() => {});
+  }
   renderer.setAnimationLoop(now => {
     if (!entered || document.hidden) return;
     if (lowGraphics.checked) {
@@ -5363,12 +5622,7 @@ function createGallery(THREE) {
       updateRoute();
     }
     updateBalloonFlight(dt);
-    camera.rotation.set(pitch, yaw, 0);
-    camera.updateMatrixWorld();
-    viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    // These point lights have a finite range. If it misses the view, the light cannot affect any visible surface.
-    for (const { light, range } of siteLights) light.visible = viewFrustum.intersectsSphere(range);
-    syncWingVisibility();
+    updateView();
     streamWingTextures(now);
     for (const update of galleryAnimations) update(clock.elapsedTime);
     if (!modalOpen()) {
@@ -5395,7 +5649,7 @@ function createGallery(THREE) {
       }
     }
     if (now >= nextInteractionCheck) {
-      aimed = hitInteraction(center);
+      const aimed = hitInteraction(center);
       const hint = aimed ? aimed.prompt ?? ((touch ? "" : "E · ") + aimed.title) : nearbyNewsletterHint();
       if (prompt.textContent !== hint) prompt.textContent = hint;
       nextInteractionCheck = now + 120;
@@ -5406,10 +5660,10 @@ function createGallery(THREE) {
     hallX, hallZ, atriumX, atriumSouth, stairHalf, stairTop, stairBottom, gardenStair, width, columnRows,
     wings: wings.map(wing => ({ ...wing, name: rooms[wing.index].name, panel: rooms[wing.index].look.panel })),
   };
-  const drawMap = (canvas, floor, visitor) => drawMuseumMap(canvas, mapLayout, floor, visitor);
+  const drawMap = (canvas, floor, visitor, compact) => drawMuseumMap(canvas, mapLayout, floor, visitor, compact);
   return {
-    loadRoom, position, guideTo, stopControls, startSound, drawMap, teleport, setTimeOfDay,
+    loadRoom, position, guideTo, stopControls, startSound, drawMap, teleport, setTimeOfDay, prepareGraphics,
     openPerformanceTV: () => performanceTV?.open(),
-    isSoundEnabled: () => soundEnabled, toggleSound: () => setSound(!soundEnabled),
+    isSoundEnabled: () => soundEnabled, setMusicVolume,
   };
 }
