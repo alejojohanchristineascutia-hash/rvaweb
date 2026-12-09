@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Beyond the Clouds</title>
-<link rel="stylesheet" href="./museum.css?v=entrance-loading">
+<link rel="stylesheet" href="./museum.css?v=museum-jump">
 </head>
 <body>
 <main id="view" aria-label="First-person 3D gallery"></main>
@@ -49,10 +49,11 @@
     <div id="movement-pad" class="movement-pad" aria-hidden="true" title="Drag to move">
       <i></i>
     </div>
-    <div class="key-controls" role="group" aria-label="WASD to walk">
+    <div class="key-controls" role="group" aria-label="WASD to walk and Space to jump">
       <span>Walk</span>
       <div class="key-layout" aria-hidden="true">
         <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+        <kbd class="jump-key">Space · Jump</kbd>
       </div>
     </div>
   </div>
@@ -67,6 +68,12 @@
     </div>
   </div>
   <div class="touch-actions" id="touch-actions" hidden>
+    <button id="touch-jump" type="button" aria-label="Jump" title="Jump">
+      <svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="16" cy="8" r="2.5" fill="currentColor" stroke="none"/>
+        <path d="M16 12v7m0-5-5-1-3-4m8 5 5-1 3-4m-8 10-6 3 3 3m3-6 6 3-3 3M12 29h8"/>
+      </svg>
+    </button>
     <button data-move="ShiftLeft" aria-label="Hold to sprint" title="Hold to sprint"><span aria-hidden="true">🏃</span></button>
   </div>
 </div>
@@ -281,7 +288,7 @@
   } else {
     const museum = document.createElement("script");
     museum.type = "module";
-    museum.src = "./museum.js?v=entrance-loading";
+    museum.src = "./museum.js?v=museum-jump";
     museum.addEventListener("error", () => {
       document.getElementById("welcome").close();
       startupTitle.textContent = "The museum files could not load";
