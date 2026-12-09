@@ -219,7 +219,7 @@
   } else {
     const museum = document.createElement("script");
     museum.type = "module";
-    museum.src = "./museum.js";
+    museum.src = "./museum.js?v=artworks-startup";
     museum.addEventListener("error", () => {
       document.getElementById("welcome").close();
       startupTitle.textContent = "The museum files could not load";
