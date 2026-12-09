@@ -100,9 +100,12 @@ jobs:
           cp -r index.html site "$RUNNER_TEMP/museum-pages/"
       - uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: ${{ runner.temp }}/museum-pages
       - uses: actions/deploy-pages@v4
         id: deployment
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
   sync-team-branches:
     needs: prepare
