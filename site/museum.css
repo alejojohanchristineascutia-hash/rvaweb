@@ -84,6 +84,7 @@ body{--minimap-width:clamp(7.5rem,22vw,13rem);--minimap-top:1rem;--minimap-left:
 }
 .key-layout kbd:first-child{grid-column:2}
 .key-layout kbd:nth-child(2){grid-column:1}
+.key-layout .jump-key{grid-column:1/-1;font-size:.83rem}
 .look-controls{grid-column:3;justify-self:end}
 .look-controls kbd{font-size:clamp(1.15rem,1.95vw,1.6rem)}
 .walk-location{grid-column:2;justify-self:center;display:grid;justify-items:center;gap:.12rem;text-align:center;min-width:7.3rem;max-width:min(15rem,65vw);padding:.4rem .84rem;border:1px solid #fbebc166;border-radius:.65rem;background:#20312a9e;backdrop-filter:blur(6px);box-shadow:0 4px 16px #0004;color:#fff8e8}
