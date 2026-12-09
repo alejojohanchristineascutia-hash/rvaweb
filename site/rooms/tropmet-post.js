@@ -135,12 +135,6 @@ export default {
     galleryBench(-2.1, sz, 1.6);
     galleryBench(2.1, sz, 1.6);
 
-    // A compact observation desk and anemometer display add hands-on
-    // meteorology structures while leaving the center walking lane open.
-    const stationZ = d + 5.4;
-    displayTable(4.0, stationZ, 1.9, 1.25, .9, "cabinet");
-    horizontalExhibit(hero, 4.0, stationZ, 1.055, 1.55, 1.05, .24);
-
     // Move four of the wall pieces onto individual gallery stands to open up
     // the side walls without changing or duplicating their artwork.
     const standRows = [d + 13.2, d + 9.1];
@@ -149,21 +143,6 @@ export default {
       const row = Math.floor(index / 2);
       posterBoard(item, side * 2.05, standRows[row], 1.25);
     });
-
-    // A recognizable three-cup anemometer on a low display plinth.
-    const sensorX = -4.0;
-    box(.72,.18,.72,sensorX,.09,stationZ,0x5a4734);
-    box(.48,.06,.48,sensorX,.21,stationZ,0xe4d8a8);
-    box(.07,1.42,.07,sensorX,.94,stationZ,0x3d5960);
-    cylinder(.07,.09,.12,0xb79558).position.set(sensorX,1.71,stationZ);
-    for (const angle of [0, 2*Math.PI/3, 4*Math.PI/3]) {
-      const dx = Math.cos(angle);
-      const dz = Math.sin(angle);
-      const arm = box(.42,.045,.045,sensorX+dx*.21,1.77,stationZ+dz*.21,0x75b8c4);
-      arm.rotation.y = -angle;
-      cylinder(.11,.055,.10,0xffc857).position.set(sensorX+dx*.43,1.81,stationZ+dz*.43);
-    }
-    markFixture(sensorX,stationZ,.8,.8);
 
     // Flower beds at the back, kept out of the middle
     const blooms = [0xe86a8a, 0xf5c542, 0xf08a4b, 0xffffff, 0xb07ad8];
