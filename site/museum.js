@@ -3226,7 +3226,7 @@ function createGallery(THREE) {
         fountainOn = !fountainOn;
         button.textContent = fountainOn ? "Pause fountain" : "Start fountain";
       });
-    marker(garden, -9.1, 37.85, .3, "Garden Plantings",
+    marker(garden, -11.0, 36.65, .3, "Garden Plantings",
       "The beds are inspired by sampaguita and gumamela plantings. Palms and broad tropical tree canopies frame the promenade.");
 
     visitors = gardenVisitors;
@@ -3699,7 +3699,7 @@ function createGallery(THREE) {
     docent.pause = 4;
     byId("tour-status").hidden = false;
     byId("tour-status").textContent = "Tour · Follow the guide upstairs to RS Maps.";
-    playLine("docent","Museum guide",true);
+    playLine("docent","Museum guide",true,docent.group);
     if (byId("place-card").open) byId("place-card").close();
   }
 
@@ -4141,7 +4141,7 @@ function createGallery(THREE) {
     const target = new THREE.Mesh(new THREE.BoxGeometry(w,h,1.02),
       new THREE.MeshBasicMaterial({visible:false}));
     target.position.y=h/2;
-    interactiveObject(group,target,`Talk to ${name}`,() => playLine(key,name,true));
+    interactiveObject(group,target,`Talk to ${name}`,() => playLine(key,name,true,target));
     plazaActors.push({ target:group, key, name });
   }
 
@@ -4207,7 +4207,7 @@ function createGallery(THREE) {
     const counter=new THREE.Mesh(new THREE.BoxGeometry(3.3,1.64,.55),
        new THREE.MeshBasicMaterial({visible:false}));
     counter.position.set(0,1.25,1.18);
-    interactiveObject(stall,counter,`Visit ${name}`,() => playLine(key,name,true));
+    interactiveObject(stall,counter,`Visit ${name}`,() => playLine(key,name,true,counter));
     plazaActors.push({target:stall,key,name});
     roomGroup=previousGroup; visitors=previousVisitors;
     const lateral=rotation === 0;
@@ -4457,6 +4457,8 @@ function createGallery(THREE) {
   let musicContext, musicGain;
   music.volume = musicVolume;
   let soundEnabled=false, entered=false, activeVoice, captionUntil=0, lastAmbient=0;
+  let voiceTarget;
+  const voiceRange = 4.6;
   let captionRevision=0;
   const captionBox=byId("voice-caption");
   const actorPoint=new THREE.Vector3();
@@ -4512,12 +4514,18 @@ function createGallery(THREE) {
     lastAmbient=performance.now()+2500;
   }
 
-  function playLine(key,name,explicit=false) {
+  function withinVoiceRange(target) {
+    return camera.position.distanceToSquared(target.getWorldPosition(actorPoint)) <= voiceRange ** 2;
+  }
+
+  function playLine(key,name,explicit=false,target) {
     if(!entered || !dialogueLines[key]) return;
+    if(target && !withinVoiceRange(target)) return;
     const now=performance.now();
     if(!explicit && (activeVoice || now<captionUntil)) return;
     if(activeVoice) activeVoice.pause();
     activeVoice=undefined;
+    if (target) voiceTarget = target;
     const revision=++captionRevision;
     const voiceName=byId("voice-name"); 
     voiceName.textContent=name;
@@ -4548,7 +4556,16 @@ function createGallery(THREE) {
   function updateSoundscape() {
     if(!entered) return;
     const now=performance.now();
+    if (voiceTarget && !withinVoiceRange(voiceTarget)) {
+      activeVoice?.pause();
+      activeVoice = undefined;
+      voiceTarget = undefined;
+      captionRevision++;
+      captionUntil = 0;
+      captionBox.hidden = true;
+    }
     if(now>captionUntil && !activeVoice && !captionBox.hidden) captionBox.hidden=true;
+    if (captionBox.hidden && !activeVoice) voiceTarget = undefined;
     if (musicVolume > 0 && !music.paused) {
       const gain = musicGain?.gain;
       const level = musicVolume * (activeVoice ? .5 : 1);
@@ -4557,14 +4574,14 @@ function createGallery(THREE) {
     }
     if(!soundEnabled) return;
     if(now-lastAmbient<14500 || modalOpen() || ["upper","balcony","stairs"].includes(surface)) return;
-    let nearest, distance=6.2;
+    let nearest, distance=voiceRange;
     for(const actor of plazaActors) {
       if(now-(listened.get(actor.key) ?? -150000)<52000) continue;
       actor.target.getWorldPosition(actorPoint);
       const candidate=camera.position.distanceTo(actorPoint);
       if(candidate<distance) { nearest=actor; distance=candidate; }
     }
-    if(nearest) playLine(nearest.key,nearest.name);
+    if(nearest) playLine(nearest.key,nearest.name,false,nearest.target);
   }
 
   function addFloatingParols() {
