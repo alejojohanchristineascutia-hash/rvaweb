@@ -1,5 +1,5 @@
 import { title, subtitle, dialogueLines } from "./museum-config.js";
-import { rooms } from "./rooms/index.js";
+import { rooms } from "./rooms/index.js?v=rs-albay-tabletop";
 import { drawMuseumMap } from "./museum-map.js";
 import { createWeatherRadar } from "./weather-radar.js";
 import { createNewsletterReader } from "./newsletter-reader.js";
@@ -177,14 +177,14 @@ function openArtwork(item) {
   artImage.hidden = false;
   artImage.src = item.url;
   byId("original").href = item.pdfUrl ?? item.url;
-  byId("original").textContent = item.pdfUrl ? "Open original PDF ↗" : "Open full-resolution PNG ↗";
+  byId("original").textContent = item.pdfUrl ? "Open original PDF ↗" : "Open original image ↗";
   artwork.showModal();
 }
 
 artImage.addEventListener("error", () => {
   if (!artwork.open) return;
   artImage.hidden = true;
-  byId("art-error").textContent = "This PNG could not be loaded.";
+  byId("art-error").textContent = "This image could not be loaded.";
 });
 artwork.addEventListener("close", () => {
   if (returnToDirectory) {
@@ -304,7 +304,10 @@ try {
 function createGallery(THREE) {
   const constrainedDevice = touch || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
     (navigator.deviceMemory && navigator.deviceMemory <= 4);
-  const renderer = new THREE.WebGLRenderer({ antialias: !constrainedDevice, powerPreference: "low-power" });
+  const renderer = new THREE.WebGLRenderer({
+    antialias: !constrainedDevice,
+    powerPreference: touch ? "default" : "high-performance",
+  });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
@@ -358,7 +361,7 @@ function createGallery(THREE) {
     const panelCount = room.placement.layout === "photo"
       ? Math.min(8, room.items.filter(item => item.display === "panel").length)
       : 0;
-    const displayCount = room.items.length - panelCount;
+    const displayCount = room.items.filter(item => !["research-poster", "tabletop-only"].includes(item.display)).length - panelCount;
     const photoLanes = Math.ceil(Math.max(0, displayCount - 1) / 2);
     const depth = room.placement.layout === "photo"
       ? 3.78 + Math.max(0, photoLanes - 1) * room.look.spacing + 2.5
@@ -585,17 +588,18 @@ function createGallery(THREE) {
       const plaque = label(item.title.slice(0,75),Math.min(2.45,maxW),.235,mount,43);
       plaque.position.set(0,-h/2-plaqueOffset,.10);
     }
-    queueExhibitTexture(sheet,item.url);
+    queueExhibitTexture(sheet,item.previewUrl ?? item.url);
   }
 
-  function pinboardExhibit(item, mount, maxW, maxH) {
+  function pinboardExhibit(item, mount, maxW, maxH, trim) {
     const w = Math.min(maxW, maxH * item.aspect);
     const h = Math.min(maxH, maxW / item.aspect);
+    if (trim !== undefined) box(w + .16, h + .16, .075, 0, 0, 0, trim, mount);
     const image = addMesh(new THREE.PlaneGeometry(w, h), 0xf3ead9, mount);
     image.position.z = .06;
     image.userData.interaction = { title: item.title, activate: () => openArtwork(item) };
     targets.push(image);
-    queueExhibitTexture(image, item.url);
+    queueExhibitTexture(image, item.previewUrl ?? item.url);
 
     for (const side of [-1, 1]) {
       const pin = addMesh(new THREE.SphereGeometry(.043, 10, 8), side < 0 ? 0xb34c3b : 0xb89856, mount);
@@ -1223,7 +1227,7 @@ function createGallery(THREE) {
     return table;
   }
 
-  function horizontalExhibit(item, x, z, y, w, d, angle, url = item.url) {
+  function horizontalExhibit(item, x, z, y, w, d, angle, url = item.previewUrl ?? item.url) {
     const stand = new THREE.Group();
     stand.position.set(x, y, z);
     stand.rotation.x = angle;
@@ -1231,7 +1235,9 @@ function createGallery(THREE) {
     const aspect = url === item.spreadUrl ? 1380 / 900 : item.aspect;
     const imageW = Math.min(w, d * aspect);
     const imageD = Math.min(d, w / aspect);
-    const panel = box(imageW + .16, .076, imageD + .13, 0, -.035, 0, walnut, stand);
+    const screen = Number.isInteger(item.tabletop);
+    const panel = box((screen ? w : imageW) + .16, .076, (screen ? d : imageD) + .13,
+      0, -.035, 0, screen ? 0x182621 : walnut, stand);
     panel.userData.interaction = {title:item.title, activate:() => openArtwork(item)};
     targets.push(panel);
     const art = addMesh(new THREE.PlaneGeometry(imageW, imageD), 0xf1e5cf, stand);
@@ -1814,7 +1820,7 @@ function createGallery(THREE) {
     const hero = wallItems[0];
     const z = -depth;
     const back = displayMount(0, 2.44, z + .28, 0);
-    box(width, height, .22, 0, height / 2, z, look.wall);
+    box(width, height, .22, 0, height / 2, z, look.wall, wing.group);
     box(6.96, 4.31, .08, 0, 2.24, z + .16, look.panel);
     for (const side of [-1, 1]) {
       box(.084, 4.18, .057, side * 3.41, 2.24, z + .212, look.trim);
@@ -1853,6 +1859,7 @@ function createGallery(THREE) {
     if (!hero && !panelItems.length) return;
 
     if (room.id === "rs-maps") {
+      const maps = items.filter(item => item.display === "screen");
       const boardColor = 0x936d4d;
       const backBoardZ = z + .31;
       box(7.62, 3.50, .09, 0, 2.34, backBoardZ, boardColor);
@@ -1860,8 +1867,8 @@ function createGallery(THREE) {
       box(7.78, .10, .14, 0, .57, backBoardZ, look.trim);
       for (const side of [-1, 1]) box(.10, 3.68, .14, side * 3.84, 2.34, backBoardZ, look.trim);
       const backPinboard = displayMount(0, 2.34, backBoardZ - .005, 0);
-      pinboardExhibit(hero, backPinboard, 5.75, 2.08);
-      addWingViewpoint(wing, hero, 0, -depth + 1.45, wing.side * Math.PI / 2);
+      if (maps[0]) pinboardExhibit(maps[0], backPinboard, 5.75, 2.08);
+      if (maps[0]) addWingViewpoint(wing, maps[0], 0, -depth + 1.45, wing.side * Math.PI / 2);
 
       const sideBoardZ = -depth / 2;
       for (const side of [-1, 1]) {
@@ -1874,12 +1881,15 @@ function createGallery(THREE) {
           box(.14, 3.76, .10, sideBoardX, 2.40, sideBoardZ + end * (sideBoardWidth / 2 + .03), look.trim);
         }
       }
-      items.slice(1).forEach((item, index) => {
+      const wallPosters = items.filter(item => item.display === "research-poster");
+      let posterIndex = 0;
+      maps.slice(1).forEach((map, index) => {
+        const item = Number.isInteger(map.tabletop) ? wallPosters[posterIndex++] ?? map : map;
         const side = index % 2 ? 1 : -1;
         const lane = Math.floor(index / 2);
         const itemZ = sideBoardZ + (lane - 1) * (side > 0 ? 3.3 : 3.4);
         const mount = displayMount(side * (width / 2 - .26), 2.42, itemZ, -side * Math.PI / 2);
-        pinboardExhibit(item, mount, 2.90, 2.15);
+        pinboardExhibit(item, mount, 2.90, 2.15, item === map ? undefined : look.trim);
         addWingViewpoint(wing, item, side * (width / 2 - 1.25), itemZ, wing.side * side > 0 ? 0 : Math.PI);
       });
       return;
@@ -1969,7 +1979,32 @@ function createGallery(THREE) {
     const returnSign = label(floor ? "Second Floor" : "Grand Lobby", 2.61, .33, roomGroup, 43);
     returnSign.position.set(0, 3.78, -.23);
     returnSign.rotation.y = Math.PI;
+    wing.exhibits = new THREE.Group();
+    wing.group.add(wing.exhibits);
+    roomGroup = wing.exhibits;
     displayGallery(wing, room, look);
+  }
+
+  function syncWingVisibility() {
+    const { x, z } = camera.position;
+    const inFront = z > hallZ + 1 && Math.abs(x) < hallX - 1;
+    for (const wing of wings) {
+      if (!inFront) {
+        wing.exhibits.visible = true;
+        continue;
+      }
+      // The opaque front wall leaves only the central arch open to the galleries.
+      // Project the wing's corners onto that wall to keep any possible view through the arch.
+      let left = Infinity, right = -Infinity;
+      for (const cornerX of [wing.side * hallX, wing.side * (hallX + wing.depth)]) {
+        for (const cornerZ of [wing.z - width / 2, wing.z + width / 2]) {
+          const projected = x + (cornerX - x) * (z - hallZ) / (z - cornerZ);
+          left = Math.min(left, projected);
+          right = Math.max(right, projected);
+        }
+      }
+      wing.exhibits.visible = left <= 3.55 && right >= -3.55;
+    }
   }
 
   function syncGalleryLighting(wing) {
@@ -2268,7 +2303,7 @@ function createGallery(THREE) {
     const light = new THREE.PointLight(color, 0, radius, 2);
     light.position.set(x, y, z);
     parent.add(light);
-    siteLights.push({ light, intensity });
+    siteLights.push({ light, intensity, range: new THREE.Sphere(new THREE.Vector3(), radius) });
   }
 
   function placeBollard(parent, x, z) {
@@ -5167,6 +5202,7 @@ function createGallery(THREE) {
   pitch = .065;
   setTimeOfDay("night");
   buildStaticBatches();
+  for (const { light, range } of siteLights) light.getWorldPosition(range.center);
   renderer.setAnimationLoop(now => {
     if (!entered || document.hidden) return;
     if (lowGraphics.checked) {
@@ -5186,6 +5222,9 @@ function createGallery(THREE) {
     camera.rotation.set(pitch, yaw, 0);
     camera.updateMatrixWorld();
     viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    // These point lights have a finite range. If it misses the view, the light cannot affect any visible surface.
+    for (const { light, range } of siteLights) light.visible = viewFrustum.intersectsSphere(range);
+    syncWingVisibility();
     streamWingTextures(now);
     for (const update of galleryAnimations) update(clock.elapsedTime);
     if (!modalOpen()) {

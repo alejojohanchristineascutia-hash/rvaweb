@@ -3,7 +3,7 @@ import cmm_plots from "./cmm-plots.js";
 import newsletter from "./newsletter.js";
 import photography from "./photography.js";
 import poster from "./poster.js";
-import rs_maps from "./rs-maps.js";
+import rs_maps from "./rs-maps.js?v=rs-albay-tabletop";
 import readingRoom from "./reading-room.js";
 import tropmet_post from "./tropmet-post.js";
 
