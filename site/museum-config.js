@@ -2,6 +2,7 @@
 export const title = "Beyond the Clouds";
 export const cohortYear = 2023;
 export const subtitle = `ID ${cohortYear} - BS Meteorology 4 RVA Museum`;
+export const moonGateLocation = { x: -25, z: 43.4 };
 
 export const dialogueLines = {
   "bumbong": "Magandang gabi po! Mainit pa ang puto bumbong. May niyog at asukal din po.",
