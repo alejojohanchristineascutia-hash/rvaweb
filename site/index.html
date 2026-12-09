@@ -158,7 +158,7 @@
   <p id="art-origin"></p>
   <p id="art-error" role="status"></p>
   <img id="art-image" alt="">
-  <a id="original" target="_blank" rel="noopener">Open full-resolution PNG ↗</a>
+  <a id="original" target="_blank" rel="noopener">Open original image ↗</a>
 </dialog>
 <dialog id="place-card" aria-labelledby="place-title">
   <div class="dialog-bar">
@@ -223,7 +223,7 @@
   } else {
     const museum = document.createElement("script");
     museum.type = "module";
-    museum.src = "./museum.js?v=artworks-startup";
+    museum.src = "./museum.js?v=rs-albay-tabletop";
     museum.addEventListener("error", () => {
       document.getElementById("welcome").close();
       startupTitle.textContent = "The museum files could not load";

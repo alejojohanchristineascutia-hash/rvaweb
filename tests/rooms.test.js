@@ -32,7 +32,7 @@ for (const room of rooms) {
       assert.ok(item.title && item.folder, room.id);
       assert.ok(Number.isFinite(item.aspect) && item.aspect > 0, item.title);
       assert.ok(item.url, item.title);
-      for (const key of ["url", "pdfUrl", "spreadUrl"]) {
+      for (const key of ["url", "pdfUrl", "spreadUrl", "previewUrl"]) {
         if (!item[key]) continue;
         assert.ok(item[key].startsWith("./artworks/"), `${item.title}: ${key}`);
         const asset = new URL(decodeURIComponent(item[key]), new URL("../site/", import.meta.url));
@@ -44,6 +44,7 @@ for (const room of rooms) {
   test(`${room.id}: furniture supports populated and empty rooms`, () => {
     for (const items of [room.items, []]) {
       const calls = [];
+      const screenItems = [];
       const helper = (...args) => {
         for (const arg of args) {
           if (typeof arg === "number") assert.ok(Number.isFinite(arg), room.id);
@@ -61,12 +62,19 @@ for (const room of rooms) {
         }) }) },
         floorMat: helper, galleryBench: helper, displayTable: helper,
         box: helper, woodBookshelf: helper, brassReadingLamp: helper,
-        horizontalExhibit: helper, markFixture: helper, placeReadingBooks: helper, sungkaDisplay: helper, chessDisplay: helper,
+        horizontalExhibit: (...args) => { screenItems.push(args[0]); return helper(...args); },
+        markFixture: helper, placeReadingBooks: helper, sungkaDisplay: helper, chessDisplay: helper,
         posterBoard: helper, cylinder: helper, sphere: helper, torus: helper, label: helper,
         cone: helper, furnitureText: helper, furnitureShape: helper, readingLight: helper,
         weatherStationShelf: helper, sunshineRecorder: helper, satellitePedestal: helper,
         newsletterDisplay: helper, newsletterRack: helper,
       });
+      if (room.id === "rs-maps") {
+        assert.deepEqual(screenItems, items.filter(item => Number.isInteger(item.tabletop)).sort((a, b) => a.tabletop - b.tabletop));
+        assert.equal(items.filter(item => item.display === "research-poster").length, items.length ? 3 : 0);
+        assert.equal(screenItems.length, items.length ? 4 : 0);
+        if (items.length) assert.equal(screenItems[0].title, "Elevation Map of Albay, Philippines");
+      }
     }
   });
 }
