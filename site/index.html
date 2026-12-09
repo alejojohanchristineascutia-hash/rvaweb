@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Beyond the Clouds</title>
-<link rel="stylesheet" href="./museum.css?v=sir-uno-relief">
+<link rel="stylesheet" href="./museum.css?v=entrance-loading">
 </head>
 <body>
 <main id="view" aria-label="First-person 3D gallery"></main>
@@ -98,6 +98,7 @@
     </label>
     <button id="enter" disabled>Enter exhibition</button>
     <button id="browse" hidden>Browse exhibits</button>
+    <progress id="entrance-progress" max="3" value="0" aria-label="Preparing the museum entrance"></progress>
     <p id="welcome-help" role="status">Preparing the exhibition…</p>
   </div>
 </dialog>
@@ -280,7 +281,7 @@
   } else {
     const museum = document.createElement("script");
     museum.type = "module";
-    museum.src = "./museum.js?v=nearby-npc-audio";
+    museum.src = "./museum.js?v=entrance-loading";
     museum.addEventListener("error", () => {
       document.getElementById("welcome").close();
       startupTitle.textContent = "The museum files could not load";

@@ -334,12 +334,21 @@ if (welcome.open) welcome.close();
 welcome.showModal();
 byId("startup").hidden = true;
 byId("directory-button").disabled = false;
+const entranceProgress = byId("entrance-progress");
+const entranceStatus = byId("welcome-help");
 
 try {
   const THREE = await import("./vendor/three.module.min.js");
+  entranceStatus.textContent = "Building the plaza and galleries…";
   engine = createGallery(THREE);
-  engine.prepareGraphics();
+  entranceProgress.value = 1;
   byId("graphics-option").hidden = false;
+  await engine.prepareGraphics(() => {
+    entranceProgress.value = 2;
+    entranceStatus.textContent = "Preparing the first view…";
+  });
+  entranceProgress.value = 3;
+  entranceProgress.hidden = true;
   byId("lobby-button").hidden = false;
   musicButton.hidden = false;
   window.setInterval(updateMinimap, 125);
@@ -360,6 +369,7 @@ try {
   byId("welcome-help").hidden = true;
 } catch (error) {
   console.error(error);
+  entranceProgress.hidden = true;
   byId("welcome-help").textContent =
     "The 3D view could not start. Check that your browser supports WebGL and has graphics acceleration enabled. You can still browse every exhibit.";
   byId("browse").hidden = false;
@@ -406,6 +416,7 @@ function createGallery(THREE) {
   const animationBounds = new THREE.Sphere();
   const textures = new THREE.TextureLoader();
   const exhibitTextures = new Map();
+  const entranceTextures = [];
   let pendingExhibitTextures = 0;
   let nextTextureStart = 0;
   const lowGraphics = byId("low-graphics");
@@ -4353,12 +4364,12 @@ function createGallery(THREE) {
     const portrait = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.60),
       new THREE.MeshBasicMaterial({ color: 0x314c50 }));
     portrait.position.set(0, 3.01, .305);
-    textures.load(item.url, texture => {
+    entranceTextures.push(textures.loadAsync(item.url).then(texture => {
       texture.colorSpace = THREE.SRGBColorSpace;
       portrait.material.map = texture;
       portrait.material.color.setHex(0xffffff);
       portrait.material.needsUpdate = true;
-    });
+    }).catch(() => {}));
     interactiveObject(monument, portrait, "View the original Sir Uno photo", () => openArtwork(item), false);
 
     const plaque = document.createElement("canvas");
@@ -5618,9 +5629,21 @@ function createGallery(THREE) {
     syncVisibleSiteLights();
     syncWingVisibility();
   }
-  function prepareGraphics() {
+  async function prepareGraphics(onTexturesReady) {
+    async function waitForPreparation(work) {
+      let deadline;
+      try {
+        await Promise.race([work, new Promise(resolve => { deadline = window.setTimeout(resolve, 4000); })]);
+      } finally {
+        window.clearTimeout(deadline);
+      }
+    }
+    await waitForPreparation(Promise.all(entranceTextures));
+    onTexturesReady();
     updateView();
-    renderer.compileAsync(scene, camera).catch(() => {});
+    await waitForPreparation(renderer.compileAsync(scene, camera).catch(() => {}));
+    updateView();
+    renderer.render(scene, camera);
   }
   renderer.setAnimationLoop(now => {
     if (!entered || document.hidden) return;
