@@ -67,7 +67,7 @@ export default {
       "url": "./artworks/01%20Artworks/10%20Unnamed_1.png"
     }
   ],
-  furnish({ room, depth, width, floorMat, galleryBench, box, sphere, cone, markFixture, THREE, roomGroup }) {
+  furnish({ room, depth, width, floorMat, galleryBench, box, sphere, cone, markFixture, THREE, roomGroup, document }) {
     const rugWidth = 8.7, rugDepth = 10.1, rugZ = -depth / 2;
     floorMat(rugWidth, rugDepth, 0, rugZ, 0xe1d3b8);
     const rugStripe = (w, d, x, z, color, y = .027) => box(w, .014, d, x, y, z, color);
@@ -124,7 +124,7 @@ export default {
       return new THREE.MeshBasicMaterial({ map: texture, transparent: !plaque,
         side: THREE.DoubleSide, toneMapped: false });
     }
-    const descriptionMaterial = textMaterial("Add artwork description here");
+    const descriptionMaterial = room.items.length ? textMaterial("Add artwork description here") : null;
     const plaqueMaterials = new Map();
     const materialForTitle = (title) => {
       if (!plaqueMaterials.has(title)) plaqueMaterials.set(title, textMaterial(title, true));
@@ -184,10 +184,10 @@ export default {
           const foot = box(.22, .10, .34, side * (panelWidth / 2 - .052), .055, 0, darkWood, panel);
           foot.rotation.y = side * .12;
         }
-        const frontItem = room.items[index % room.items.length];
-        const backItem = room.items[(index + count) % room.items.length];
-        addPanelText(panel, 1, frontItem, panelWidth);
-        addPanelText(panel, -1, backItem, panelWidth);
+        if (room.items.length) {
+          addPanelText(panel, 1, room.items[index % room.items.length], panelWidth);
+          addPanelText(panel, -1, room.items[(index + count) % room.items.length], panelWidth);
+        }
       }
       markFixture(x, z, count * panelWidth + .45, 2.75);
     }

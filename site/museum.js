@@ -1109,9 +1109,9 @@ function createGallery(THREE) {
       box(.26, .24, depth, side * (width / 2 - .15), height - .13, -depth / 2, walnut);
       box(.065, .038, depth, side * (width / 2 - .31), height - .245, -depth / 2, brass);
       box(.065, .007, depth - .48, side * 4.33, -.005, -depth / 2, 0x6e5740);
-      if (!(room.id === "artworks" && side > 0)) planter(side * (width / 2 - 1.1), -1.17);
-      if (room.id !== "rs-maps") planter(side * (width / 2 - 1.1), -depth + 1.02);
-      if (room.id !== "photography") planter(side * (width / 2 - 1.1), -1.17);
+      if (room.id !== "photography" && !(room.id === "artworks" && side > 0)) {
+        planter(side * (width / 2 - 1.1), -1.17);
+      }
       if (room.id !== "photography" && room.id !== "rs-maps") planter(side * (width / 2 - 1.1), -depth + 1.02);
     }
     paving(roomGroup, "marble", width - .45, depth - .12, 0, -.002, -depth / 2, 2.18);
@@ -1479,7 +1479,7 @@ function createGallery(THREE) {
       return rack;
     };
     room.furnish({
-      room, look, hero: room.items[0], depth, width, walnut, THREE, roomGroup,
+      room, look, hero: room.items[0], depth, width, walnut, THREE, roomGroup, document,
       floorMat, galleryBench, displayTable, box, woodBookshelf,
       brassReadingLamp, horizontalExhibit, posterBoard, placeReadingBooks, cylinder, torus, label, sungkaDisplay, chessDisplay,
       // Existing rooms use (radius, color, parent); Hann's furniture uses coordinates.
@@ -1679,6 +1679,8 @@ function createGallery(THREE) {
     shade.position.set(0, .085, .12);
     const bulb = addMesh(new THREE.SphereGeometry(.065, 10, 8), 0xffdf9c, mount, true);
     bulb.position.set(0, -.035, .16);
+  }
+
   function freestandingPhotoPanel(frontItems, backItems, z, look) {
     const panel = new THREE.Group();
     panel.position.set(0, 0, z);
@@ -1884,18 +1886,10 @@ function createGallery(THREE) {
     }
 
     const poster = wing.layout === "poster";
-    if (wing.layout === "spotlight") back.position.y = 2.82;
-    frameExhibit(hero, back, poster ? 6.20 : 5.56, poster ? 2.89 : 2.50, look.trim,
-      .23, undefined, room.id === "artworks");
-    if (room.id !== "artworks") addWingViewpoint(wing, hero, 0, -depth + 1.45, wing.side * Math.PI / 2);
-    box(poster ? 2.60 : 1.77, .055, .13, 0, 1.56, .012, look.beam, back, false);
-    pictureWash(back, 6.2, 3.86, look.beam);
-    if (wing.layout === "spotlight") editorialDetails(hero, z, look);
-
-    const boardCount = wing.layout === "poster" ? Math.min(3, items.length - 1) : 0;
     if (hero) {
       if (wing.layout === "spotlight") back.position.y = 2.82;
-      frameExhibit(hero, back, poster ? 6.20 : 5.56, poster ? 2.89 : 2.50, look.trim);
+      frameExhibit(hero, back, poster ? 6.20 : 5.56, poster ? 2.89 : 2.50, look.trim,
+        .23, undefined, room.id === "artworks");
       if (room.id !== "artworks") addWingViewpoint(wing, hero, 0, -depth + 1.45, wing.side * Math.PI / 2);
       box(poster ? 2.60 : 1.77, .055, .13, 0, 1.56, .012, look.beam, back, false);
       pictureWash(back, 6.2, 3.86, look.beam);
@@ -1920,30 +1914,24 @@ function createGallery(THREE) {
       posterBoard(wallItems[i+1], boardX, boardZ);
       addWingViewpoint(wing, wallItems[i+1], boardX, boardZ + 1.22, wing.side * Math.PI / 2);
     }
-    const sideItems = items.slice(1 + boardCount);
+    const sideItems = wallItems.slice(1 + boardCount);
     if (room.id === "artworks") {
       // Center each piece in a wall bay between the decorative pilasters.
       const bayCenters = [-3.425, -7.575, -11.725, -15.875];
-      const leftWall = sideItems.filter((_, index) => index % 2 === 0).slice(0, bayCenters.length);
-      const rightWall = sideItems.filter((_, index) => index % 2 === 1).slice(0, bayCenters.length);
-      for (const [side, wallItems] of [[-1, leftWall], [1, rightWall]]) {
-        wallItems.forEach((item, lane) => {
-          wallExhibit(wing, item, side, bayCenters[lane], wing.layout, lane, look);
+      for (const side of [-1, 1]) {
+        const exhibits = sideItems.filter((_, index) => index % 2 === Number(side > 0));
+        const centers = exhibits.length > bayCenters.length
+          ? exhibits.map((_, lane) => THREE.MathUtils.lerp(bayCenters[0], bayCenters.at(-1), lane / (exhibits.length - 1)))
+          : bayCenters;
+        exhibits.forEach((item, lane) => {
+          wallExhibit(wing, item, side, centers[lane], wing.layout, lane, look);
         });
-        for (let lane = 0; lane < wallItems.length - 1; lane++) {
-          artworkWallLamp(side, (bayCenters[lane] + bayCenters[lane + 1]) / 2);
+        for (let lane = 0; lane < exhibits.length - 1; lane++) {
+          artworkWallLamp(side, (centers[lane] + centers[lane + 1]) / 2);
         }
       }
-    } else {
-      const groupedPlots = wing.layout === "plots";
-      const pairSpan = Math.ceil(sideItems.length / 2);
-      sideItems.forEach((item, i) => {
-        const lane = groupedPlots ? i % pairSpan : Math.floor(i / 2);
-        const side = (groupedPlots ? i >= pairSpan : i % 2) ? 1 : -1;
-        wallExhibit(wing, item, side, -3.78 - lane * look.spacing, wing.layout, i, look);
-      });
+      return;
     }
-    const sideItems = wallItems.slice(1 + boardCount);
     const groupedPlots = wing.layout === "plots";
     const remainingWallItems = sideItems.slice(Math.min(room.freestandingCount || 0, sideItems.length));
     const pairSpan = Math.ceil(remainingWallItems.length / 2);
@@ -5173,7 +5161,6 @@ function createGallery(THREE) {
       groundY: () => upperY, secondFloorOnly: true,
     });
   }
-  byId("launch-parol")?.addEventListener("click", launchWorkshopParol);
   byId("launch-weather-balloon").addEventListener("click", launchWeatherBalloon);
   byId("open-weather-radar").addEventListener("click", openRadar);
   camera.position.set(0, groundLevel(0,47.25) + 1.67, 47.25);
