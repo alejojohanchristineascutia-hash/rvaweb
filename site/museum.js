@@ -364,8 +364,8 @@ try {
   byId("visitor-controls").hidden = false;
   byId("touch-actions").hidden = !touch;
   movementGuide.textContent = touch
-    ? "Drag to look · Hold Sprint while moving · Tap a sign or exhibit"
-    : "WASD to walk · Use the mouse or arrow keys to look · E to interact · Esc to release mouse";
+    ? "Drag to look · Tap Jump · Hold Sprint while moving · Tap a sign or exhibit"
+    : "WASD to walk · Space to jump · Mouse or arrow keys to look · E to interact · Esc to release mouse";
   byId("welcome-help").hidden = true;
 } catch (error) {
   console.error(error);
@@ -451,6 +451,7 @@ function createGallery(THREE) {
   });
   let surface = "plaza";
   let standFromBench;
+  let jumpOffset = 0, jumpTime = null;
   let depth, roomGroup, targets, visitors, accent, textureQueue;
   let litWing;
   let pitch = 0, yaw = 0;
@@ -1271,6 +1272,7 @@ function createGallery(THREE) {
       new THREE.MeshBasicMaterial({ visible: false }));
     target.position.y = .55;
     target.userData.interaction = { title, landmark: true, activate: () => {
+      if (jumpTime !== null) return;
       const exit = new THREE.Vector3();
       for (const [across, forward] of [[0,.85],[0,1.15],[0,1.55],[0,1.95],[0,-.85],[0,-1.15],
         [width / 2 + .4,0],[-width / 2 - .4,0]]) {
@@ -5124,6 +5126,8 @@ function createGallery(THREE) {
     const spawn = wing ? wingPoint(wing, 0, 1.67, -1.8) : new THREE.Vector3(0, 1.67, 9.85);
     camera.position.copy(spawn);
     standFromBench = undefined;
+    jumpOffset = 0;
+    jumpTime = null;
     yaw = wing ? -wing.side * Math.PI / 2 : 0;
     pitch = 0;
     updatePlace({ surface: wing?.floor ? "upper" : "ground", wing });
@@ -5157,6 +5161,8 @@ function createGallery(THREE) {
     const elevation = spawn.surface === "upper" || spawn.surface === "balcony"
       ? upperY : groundLevel(spawn.x, spawn.z);
     standFromBench = undefined;
+    jumpOffset = 0;
+    jumpTime = null;
     camera.position.set(spawn.x, elevation + 1.67, spawn.z);
     yaw = spawn.yaw ?? 0;
     pitch = 0;
@@ -5178,7 +5184,7 @@ function createGallery(THREE) {
 
   function position() {
     const { x, y, z } = camera.position;
-    const elevation = y - 1.67;
+    const elevation = y - jumpOffset - 1.67;
     const floor = Number(surface === "upper" || surface === "balcony" ||
       (surface.endsWith("stairs") && elevation > upperY / 2));
     return { x, y: elevation, z, surface, floor, yaw };
@@ -5275,9 +5281,28 @@ function createGallery(THREE) {
       place = alongZ;
     }
     if (place) {
-      position.y = place.y + 1.67;
+      position.y = place.y + 1.67 + jumpOffset;
       updatePlace(place);
     }
+  }
+
+  function jump() {
+    if (!entered || modalOpen() || jumpTime !== null) return;
+    if (standFromBench) {
+      camera.position.copy(standFromBench);
+      standFromBench = undefined;
+    }
+    jumpTime = 0;
+    movementGuide.hidden = true;
+  }
+
+  function updateJump(dt) {
+    if (jumpTime === null) return;
+    jumpTime += dt;
+    const next = Math.max(0, jumpTime * (4.4 - 7.8 * jumpTime));
+    camera.position.y += next - jumpOffset;
+    jumpOffset = next;
+    if (jumpOffset === 0) jumpTime = null;
   }
 
   const modalOpen = () => Boolean(document.querySelector("dialog[open]"));
@@ -5350,6 +5375,12 @@ function createGallery(THREE) {
   const movementKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "ShiftLeft", "ShiftRight"]);
   window.addEventListener("keydown", (event) => {
     if (modalOpen()) return;
+    if (event.code === "Space" && entered &&
+        !event.target.matches?.("input, select, textarea, button:focus-visible, a:focus-visible")) {
+      event.preventDefault();
+      if (!event.repeat) jump();
+      return;
+    }
     if (movementKeys.has(event.code) && !event.target.matches?.("select, input, textarea")) {
       event.preventDefault();
       keys.add(event.code);
@@ -5360,6 +5391,7 @@ function createGallery(THREE) {
       (selected?.keyboardActivate ?? selected?.activate)?.();
     }
   });
+  byId("touch-jump").addEventListener("click", jump);
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   window.addEventListener("blur", () => { keys.clear(); stopControls(); });
   for (const button of document.querySelectorAll("[data-move]")) {
@@ -5661,6 +5693,7 @@ function createGallery(THREE) {
       walk(dt);
       updateRoute();
     }
+    updateJump(dt);
     updateBalloonFlight(dt);
     updateView();
     streamWingTextures(now);
