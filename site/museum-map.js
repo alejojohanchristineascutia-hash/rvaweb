@@ -113,7 +113,8 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
     rect(15.39, -34.14, 2.22, .43, ink.path);
     circle(14.65, -32.65, .47, "#dfc890", ink.edge);
     label("Reflecting pool", 0, -38.8, 23);
-    label("Weather Station", 18, -32.1, 23);
+    rect(21.9, -44, 7.2, 8.8, ink.edge, ink.wall);
+    label("Weather Station", 25.5, -33.5, 23);
     label("Front Plaza", 0, 38.5, 28, "#29231a", 13);
     label("Rear Garden", 0, -23.1, 23, "#29231a", 13);
     destination("front-plaza", "Front Plaza", -15.55, 17.3, 31.1, 36.7);
@@ -128,7 +129,7 @@ export function drawMuseumMap(canvas, layout, floor, visitor) {
     label("Met instruments", exhibitWall.instrumentsX + 2, exhibitWall.z, 17);
     destination("garden-credits", "Contributor wall", exhibitWall.creditsX - 9, exhibitWall.z - 4, 14, 8);
     destination("garden-instruments", "Meteorology showcase", exhibitWall.instrumentsX - 5, exhibitWall.z - 4, 12, 8);
-    destination("weather-station", "Weather Station", 11, -41, 14, 11.5);
+    destination("weather-station", "Weather Station", 21.5, -44.5, 8.5, 11.5);
   } else {
     tiles(6, gardenStair.top, 10, -hallZ - gardenStair.top);
     stair(gardenStair.x, gardenStair.half, gardenStair.bottom, gardenStair.top);
