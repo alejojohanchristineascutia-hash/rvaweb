@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Beyond the Clouds</title>
-<link rel="stylesheet" href="./museum.css">
+<link rel="stylesheet" href="./museum.css?v=welcome-scrapbook">
 </head>
 <body>
 <main id="view" aria-label="First-person 3D gallery"></main>
@@ -66,6 +66,10 @@
 </aside>
 <footer id="guide" hidden></footer>
 <dialog id="welcome" aria-labelledby="welcome-title" open>
+  <picture class="opening-collage" aria-hidden="true">
+    <source media="(orientation: portrait)" srcset="./media/welcome/collage-portrait.webp" width="800" height="1500">
+    <img src="./media/welcome/collage-wide.webp" alt="" width="1600" height="960" decoding="async">
+  </picture>
   <div class="opening-content">
     <div class="opening-ornament" aria-hidden="true"><span></span></div>
     <h1 id="welcome-title">Beyond the Clouds</h1>
