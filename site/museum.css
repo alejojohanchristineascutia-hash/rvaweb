@@ -152,6 +152,8 @@ dialog::backdrop{background:#12100cd4}
 .opening-graphics[hidden]{display:none}
 .opening-graphics input{inline-size:1.1rem;block-size:1.1rem;accent-color:var(--accent)}
 #welcome #welcome-help[hidden]{display:none}
+#entrance-progress{display:block;width:min(14rem,65vw);height:.45rem;margin:.85rem auto 0;accent-color:var(--accent)}
+#entrance-progress[hidden]{display:none}
 #welcome #welcome-help{margin:.75rem auto 0;max-width:34rem;color:#d5c5a5;font-size:.84rem;min-height:1.4em}
 #welcome button{border-radius:3px;padding:.77rem 1.21rem}
 #welcome #enter:disabled{opacity:.66;cursor:wait}
