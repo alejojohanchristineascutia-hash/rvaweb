@@ -13,13 +13,18 @@ export default {
     { title: "Classroom moment", file: "classroom", aspect: 3 / 4, wall: "right" },
     { title: "Performance", file: "performance", aspect: 3 / 4, wall: "right" },
     { title: "Exhibition view", file: "exhibition", aspect: 4 / 3, wall: "right" },
+    { title: "Performance Clip 1", file: "performance-still-01", aspect: 16 / 9, wall: "left" },
+    { title: "Performance Clip 2", file: "performance-still-06", aspect: 16 / 9, wall: "left" },
+    { title: "Performance Clip 3", file: "performance-still-13", aspect: 16 / 9, wall: "left" },
+    { title: "Performance Clip 4", file: "performance-still-18", aspect: 16 / 9, wall: "left" },
+    { title: "With Sir Uno", file: "performance-still-47", aspect: 16 / 9, wall: "left" },
   ].map(({ file, ...item }) => ({
     ...item,
     folder: "RVA Moment and Reading Room",
     url: `./artworks/reading-room/${file}.jpeg`,
   })),
   furnish({ depth, width, floorMat, displayTable, galleryBench, woodBookshelf, sungkaDisplay, chessDisplay }) {
-    // Photos occupy the right wall. Keep every shelf and game on the left.
+    // Keep the taller shelf beyond the last performance frame.
     const tableZ = -depth * .52;
     const shelfX = -width / 2 + .50;
     woodBookshelf(shelfX, -4.5, Math.PI / 2);
