@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Beyond the Clouds</title>
-<link rel="stylesheet" href="./museum.css?v=museum-quick-guide">
+<link rel="stylesheet" href="./museum.css?v=location-hud">
 </head>
 <body>
 <main id="view" aria-label="First-person 3D gallery"></main>
@@ -40,15 +40,13 @@
     <div id="movement-pad" class="movement-pad" aria-hidden="true" title="Drag to move">
       <i></i>
     </div>
-    <span class="keyboard-movement"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span>
+    <span class="keyboard-movement" role="group" aria-label="WASD to walk">
+      <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+    </span>
   </div>
-  <div class="walk-controls">
-    <nav class="walk-bar" aria-label="Walking controls">
-      <button id="turn-around" type="button">Turn around</button>
-      <button id="walk-back" type="button">Back</button>
-      <strong id="walk-location" class="walk-location" aria-label="Current location" aria-live="polite">Front Plaza</strong>
-      <button id="walk-forward" type="button">Walk forward</button>
-    </nav>
+  <div class="walk-location">
+    <span>Current place</span>
+    <strong id="walk-location" aria-live="polite">Front Plaza</strong>
   </div>
   <div class="touch-actions" id="touch-actions" hidden>
     <button data-move="ShiftLeft" aria-label="Hold to sprint" title="Hold to sprint"><span aria-hidden="true">⇈</span></button>
@@ -247,7 +245,7 @@
   } else {
     const museum = document.createElement("script");
     museum.type = "module";
-    museum.src = "./museum.js?v=museum-quick-guide";
+    museum.src = "./museum.js?v=location-hud";
     museum.addEventListener("error", () => {
       document.getElementById("welcome").close();
       startupTitle.textContent = "The museum files could not load";
