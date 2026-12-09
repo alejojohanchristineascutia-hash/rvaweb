@@ -49,13 +49,13 @@ p{margin:.45rem 0;line-height:1.45}
 .movement-pad{display:none;position:relative;width:clamp(5.6rem,13vw,7.8rem);aspect-ratio:1;border:1px solid #c7ad7e;border-radius:50%;background:radial-gradient(circle,#39342a 0 49%,#2a2821 50% 66%,#53452e 67%,#26221e 70%);box-shadow:0 4px 18px #0007,inset 0 0 0 .22rem #bba36c24;pointer-events:auto;cursor:grab;touch-action:none;user-select:none}
 .movement-pad:active{cursor:grabbing}
 .movement-pad i{position:absolute;inset:50% auto auto 50%;width:36%;aspect-ratio:1;border:1px solid #ffefc9;border-radius:50%;background:radial-gradient(circle at 33% 28%,#fff5da,#c5aa80);box-shadow:0 .2rem .7rem #0b0b0b91;transform:translate(calc(-50% + var(--stick-x,0px)),calc(-50% + var(--stick-y,0px)));pointer-events:none}
-.keyboard-movement{border:1px solid #8d7757;border-radius:.65rem;background:#25231eea;box-shadow:0 4px 20px #0005}
-.keyboard-movement{padding:.38rem .44rem;color:#e9dcca}
-.keyboard-movement kbd{display:inline-grid;place-items:center;border:1px solid #937f5b;border-radius:3px;width:1.23rem;height:1.25rem;color:#fff2dd}
-.walk-bar{display:flex;align-items:center;justify-content:center;gap:.32rem;padding:.32rem;pointer-events:auto}
-.walk-bar button{min-height:2.6rem;padding:.4rem .65rem;background:#302a22e8;font-size:.84rem;white-space:nowrap}
-.walk-bar #walk-forward{background:#f1dfbf;color:#2d2418}
-.walk-location{display:grid;place-items:center;text-align:center;min-height:2.6rem;min-width:6rem;max-width:13rem;padding:.36rem .68rem;border:1px solid #fbebc166;border-radius:.65rem;background:#20312abb;backdrop-filter:blur(6px);box-shadow:0 4px 16px #0004;color:#fff8e8;font:1rem Georgia,serif}
+.keyboard-movement{display:grid;grid-template-columns:repeat(3,1.42rem);gap:.18rem}
+.keyboard-movement kbd{display:grid;place-items:center;border:1px solid #b39c73;border-radius:.25rem;height:1.42rem;color:#fff2dd;background:#25231ed9;box-shadow:0 2px 5px #0004}
+.keyboard-movement kbd:first-child{grid-column:2}
+.keyboard-movement kbd:nth-child(2){grid-column:1}
+.walk-location{grid-column:2;justify-self:center;display:grid;justify-items:center;gap:.12rem;text-align:center;min-width:7.3rem;max-width:min(15rem,65vw);padding:.4rem .84rem;border:1px solid #fbebc166;border-radius:.65rem;background:#20312a9e;backdrop-filter:blur(6px);box-shadow:0 4px 16px #0004;color:#fff8e8}
+.walk-location span{color:#f5dfb9;font-size:.68rem}
+.walk-location strong{font:1rem/1.15 Georgia,serif}
 .visitor-controls .touch-actions button{display:grid;place-items:center;width:clamp(2.75rem,7vw,3.4rem);aspect-ratio:1;padding:0;background:#302a22;font:1.75rem/1 "Segoe UI Symbol",system-ui,sans-serif}
 .visitor-controls .touch-actions{justify-self:end;pointer-events:auto}
 .touch-actions button{touch-action:none}
@@ -67,10 +67,8 @@ p{margin:.45rem 0;line-height:1.45}
 #route-arrow{flex:none;display:grid;place-items:center;width:2.15rem;height:2.15rem;border-radius:50%;background:#ecd8ac;color:#2a251a;font-size:1.45rem;font-weight:bold}
 @media(max-width:740px){
   .visitor-controls{grid-template-columns:1fr 1fr;gap:.4rem}
-  .walk-controls{grid-row:2;grid-column:1/-1;justify-self:center;max-width:100%}
+  .walk-location{grid-row:2;grid-column:1/-1;padding:.33rem .68rem}
   .visitor-controls .touch-actions{grid-column:2;grid-row:1}
-  .walk-location{min-width:3.5rem;min-height:2.45rem;padding:.3rem .42rem;font-size:.85rem}
-  .walk-bar button{min-height:2.45rem;padding:.35rem .4rem;font-size:clamp(.7rem,3.1vw,.84rem)}
   #guide{font-size:.75rem}
   #voice-caption{bottom:9.2rem}
   #route-guide{top:8.1rem;right:.6rem;width:min(21rem,calc(100% - 1.2rem))}
