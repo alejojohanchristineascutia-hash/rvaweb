@@ -379,6 +379,15 @@ try {
 }
 
 function createGallery(THREE) {
+  // A point light with zero contribution does not need the direct-light BRDF.
+  // Retaining its shader slot avoids recompiling materials as lights enter the view.
+  const lightingChunk = THREE.ShaderChunk.lights_fragment_begin;
+  const pointLoop = lightingChunk.indexOf("PointLight pointLight;");
+  if (pointLoop >= 0) {
+    const directCall = lightingChunk.indexOf("RE_Direct(", pointLoop);
+    if (directCall >= 0) THREE.ShaderChunk.lights_fragment_begin = lightingChunk.slice(0, directCall) +
+      "if ( directLight.visible ) " + lightingChunk.slice(directCall);
+  }
   const constrainedDevice = touch || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
     (navigator.deviceMemory && navigator.deviceMemory <= 4);
   const renderer = new THREE.WebGLRenderer({
@@ -415,6 +424,9 @@ function createGallery(THREE) {
   const viewProjection = new THREE.Matrix4();
   const animationBounds = new THREE.Sphere();
   const textures = new THREE.TextureLoader();
+  const blankExhibitTexture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  blankExhibitTexture.colorSpace = THREE.SRGBColorSpace;
+  blankExhibitTexture.needsUpdate = true;
   const exhibitTextures = new Map();
   const entranceTextures = [];
   let pendingExhibitTextures = 0;
@@ -724,6 +736,8 @@ function createGallery(THREE) {
 
   function queueExhibitTexture(mesh, url) {
     mesh.material.toneMapped = false;
+    // Use the same shader before and after the real image arrives.
+    mesh.material.map ??= blankExhibitTexture;
     textureQueue.push({ mesh, url, material: mesh.material });
   }
 
@@ -732,7 +746,6 @@ function createGallery(THREE) {
     getExhibitTexture(url).then(texture => {
       material.map = texture;
       material.color.set(0xffffff);
-      material.needsUpdate = true;
     }).catch(() => {
       material.color.set(0x897562);
     }).finally(() => {
@@ -742,16 +755,26 @@ function createGallery(THREE) {
 
   function getExhibitTexture(url) {
     if (exhibitTextures.has(url)) return exhibitTextures.get(url);
-    const pending = textures.loadAsync(url).then(texture => {
+    const pending = textures.loadAsync(url).then(async texture => {
       const image = texture.image;
       const maxSize = Math.min(1024, renderer.capabilities.maxTextureSize);
       const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
       if (scale < 1) {
-        const thumbnail = document.createElement("canvas");
-        thumbnail.width = Math.max(1, Math.round(image.width * scale));
-        thumbnail.height = Math.max(1, Math.round(image.height * scale));
-        thumbnail.getContext("2d").drawImage(image, 0, 0, thumbnail.width, thumbnail.height);
-        texture.image = thumbnail;
+        const width = Math.max(1, Math.round(image.width * scale));
+        const height = Math.max(1, Math.round(image.height * scale));
+        const bitmap = typeof createImageBitmap === "function" ? await createImageBitmap(image, {
+          resizeWidth: width, resizeHeight: height, resizeQuality: "high", imageOrientation: "flipY",
+        }).catch(() => null) : null;
+        if (bitmap) {
+          texture.image = bitmap;
+          texture.flipY = false;
+        } else {
+          const thumbnail = document.createElement("canvas");
+          thumbnail.width = width;
+          thumbnail.height = height;
+          thumbnail.getContext("2d").drawImage(image, 0, 0, width, height);
+          texture.image = thumbnail;
+        }
       }
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -1117,7 +1140,7 @@ function createGallery(THREE) {
       { x: alcove, z: far + 1.2, pause: 2.8, face: side * Math.PI / 2 },
       { x: alcove, z: -3.75, pause: 3.3, face: side * Math.PI / 2 },
     ];
-    const from = index;
+    const from = index % route.length;
     const next = (from + 1) % route.length;
     const initialProgress = index === 0 ? .37 : 0;
     group.position.set(
@@ -2070,13 +2093,21 @@ function createGallery(THREE) {
   }
 
   const shellBox = new THREE.BoxGeometry(1, 1, 1);
-  function batchGalleryShell(group) {
+  function batchStaticBoxes(group, parts = group.children, useSectors = false) {
     const batches = new Map();
-    for (const mesh of group.children) {
-      if (!mesh.isMesh || mesh.geometry.type !== "BoxGeometry" ||
-          mesh.material.map || mesh.material.bumpMap) continue;
+    const previouslyBatched = new Set(useSectors ? staticBatchMeshes : []);
+    const local = new THREE.Matrix4().copy(group.matrixWorld).invert();
+    const position = new THREE.Vector3();
+    for (const mesh of parts) {
+      if (!mesh.isMesh || mesh.isInstancedMesh || mesh.geometry.type !== "BoxGeometry" || mesh.userData.interaction ||
+          previouslyBatched.has(mesh) || !mesh.material.visible || mesh.material.transparent ||
+          mesh.material.emissive?.getHex()) continue;
       const material = mesh.material;
-      const key = [material.type, material.color.getHex(), mesh.castShadow, mesh.receiveShadow].join("/");
+      if (useSectors) position.setFromMatrixPosition(mesh.matrixWorld);
+      const sector = useSectors ? `${Math.floor(position.x / 14)},${Math.floor(position.z / 14)}` : "";
+      const key = [material.type, material.color.getHex(), material.side, material.roughness,
+        material.metalness, material.map?.uuid, material.bumpMap?.uuid, material.bumpScale,
+        mesh.castShadow, mesh.receiveShadow, sector].join("/");
       if (!batches.has(key)) batches.set(key, []);
       batches.get(key).push(mesh);
     }
@@ -2089,11 +2120,11 @@ function createGallery(THREE) {
       batch.receiveShadow = first.receiveShadow;
       parts.forEach((part, index) => {
         const { width, height, depth } = part.geometry.parameters;
-        part.updateMatrix();
-        batch.setMatrixAt(index, part.matrix.scale(size.set(width, height, depth)));
+        const transform = useSectors ? new THREE.Matrix4().multiplyMatrices(local, part.matrixWorld) : part.matrix;
+        if (!useSectors) part.updateMatrix();
+        batch.setMatrixAt(index, transform.scale(size.set(width, height, depth)));
         part.removeFromParent();
         part.geometry.dispose();
-        if (part !== first) part.material.dispose();
       });
       batch.computeBoundingSphere();
       group.add(batch);
@@ -2117,7 +2148,7 @@ function createGallery(THREE) {
     targets = wing.targets;
     textureQueue = wing.textureQueue;
     furnishRoom(room, look);
-    batchGalleryShell(roomGroup);
+    batchStaticBoxes(roomGroup);
     box(1.78, .92, .12, 2.80, 1.52, .20, walnut, roomGroup);
     const description = label(room.name, 1.65, .76, roomGroup, 57, false, room.entranceDescription);
     description.position.set(2.80, 1.52, .272);
@@ -2128,17 +2159,38 @@ function createGallery(THREE) {
     wing.group.add(wing.exhibits);
     roomGroup = wing.exhibits;
     displayGallery(wing, room, look);
-    wing.exhibitBounds = new THREE.Box3().setFromObject(wing.exhibits).expandByScalar(2);
+    const doorX = side * hallX;
+    wing.doorBounds = new THREE.Box3(
+      new THREE.Vector3(doorX - .5, floor * upperY - .15, z - 1.85),
+      new THREE.Vector3(doorX + .5, floor * upperY + 3.65, z + 1.85)
+    );
   }
 
   function syncWingVisibility() {
+    const { x, z } = camera.position;
+    const currentWing = wings[currentRoom];
+    const canSeeLobby = !currentWing || viewFrustum.intersectsBox(currentWing.doorBounds);
+    const outsideFront = z > hallZ + .6;
     for (const wing of wings) {
-      wing.exhibits.visible = wing.index === currentRoom || viewFrustum.intersectsBox(wing.exhibitBounds);
+      if (wing === currentWing) {
+        wing.exhibits.visible = true;
+        continue;
+      }
+      let visible = canSeeLobby && viewFrustum.intersectsBox(wing.doorBounds);
+      if (visible && outsideFront) {
+        // A room seen from the plaza must line up with the open central arch as well as its own doorway.
+        const a = x + (wing.doorBounds.min.x - x) * (z - hallZ) / (z - wing.doorBounds.max.z);
+        const b = x + (wing.doorBounds.max.x - x) * (z - hallZ) / (z - wing.doorBounds.min.z);
+        const c = x + (wing.doorBounds.min.x - x) * (z - hallZ) / (z - wing.doorBounds.min.z);
+        const d = x + (wing.doorBounds.max.x - x) * (z - hallZ) / (z - wing.doorBounds.max.z);
+        visible = Math.min(a, b, c, d) <= 4.05 && Math.max(a, b, c, d) >= -4.05;
+      }
+      wing.exhibits.visible = visible;
     }
   }
 
   function syncGalleryLighting(wing) {
-    if (litWing === wing) return;
+    if (galleryLighting && litWing === wing) return;
     litWing = wing;
     if (!galleryLighting) {
       galleryLighting = [new THREE.PointLight(0xffffff,0,12,2),new THREE.PointLight(0xffffff,0,12,2)];
@@ -2399,23 +2451,6 @@ function createGallery(THREE) {
   const lanterns = [];
   const lamps = [];
   const siteLights = [];
-  const lightsOutsideView = [];
-
-  function syncVisibleSiteLights() {
-    let visibleCount = 0;
-    lightsOutsideView.length = 0;
-    for (const { light, range } of siteLights) {
-      light.visible = viewFrustum.intersectsSphere(range);
-      if (light.visible) visibleCount++;
-      else lightsOutsideView.push(light);
-    }
-    // Lights outside the view contribute no visible lighting. Round up the active count
-    // so each individual light entering or leaving doesn't require a new shader variant.
-    const padding = (4 - visibleCount % 4) % 4;
-    for (let index = 0; index < Math.min(padding, lightsOutsideView.length); index++) {
-      lightsOutsideView[index].visible = true;
-    }
-  }
   const poolRings = [];
   let water, fountainOn = true, worldTime = 0, parolTime = 0;
   const outdoorStone = 0xcdc0a8, carvedWood = 0x67462e, shell = 0xe5ccb0;
@@ -3242,26 +3277,31 @@ function createGallery(THREE) {
     marker(garden, -11.0, 36.65, .3, "Garden Plantings",
       "The beds are inspired by sampaguita and gumamela plantings. Palms and broad tropical tree canopies frame the promenade.");
 
+    const fixedDecor = [...garden.children];
     visitors = gardenVisitors;
     roomGroup = garden;
     addVisitor(0, [
       { x: -4, z: 37, pause: .7 }, { x: -4, z: 22.4, pause: 2.4 },
       { x: -2.2, z: 21.0, pause: 2.5 }, { x: -2.7, z: 38.4, pause: 1.2 },
     ], 2);
-    addVisitor(1, [
-      { x: 3.6, z: 35.0, pause: .8 }, { x: 3.6, z: 25, pause: .9 },
-      { x: 6.09, z: 23.7, pause: 2.7 }, { x: 6.7, z: 35.2, pause: 1.1 },
-    ], 1);
+    seatPlazaVisitor(1, 17.8, 40.2, -Math.PI / 2);
+    seatPlazaVisitor(3, -8.85, 38.75, Math.PI / 2);
     addVisitor(2, [
       { x: -8.0, z: -24.4, pause: 2.2 }, { x: -8, z: -39.5, pause: 1.4 },
       { x: -3.3, z: -40.0, pause: 2.3 }, { x: -10.0, z: -24.5, pause: 1.1 },
     ], 3);
 
+    const terraceStart = garden.children.length;
     terraceCampus(garden);
+    fixedDecor.push(...garden.children.slice(terraceStart));
     buildGardenExhibits(garden);
     buildGardenStair(garden);
     buildFestival(garden);
     settleGarden(garden,glowStart);
+    garden.updateWorldMatrix(true, true);
+    const decorMeshes = [];
+    for (const part of fixedDecor) part.traverse(object => { if (object.isMesh) decorMeshes.push(object); });
+    batchStaticBoxes(garden, decorMeshes, true);
     addRoamingAnimal(garden, false, [[-3.8,43.5],[-7.2,42.1],[-9.2,38.3],[-8.0,33.4],[-5.1,30.4],[-1.8,29.2],[2.8,30.1],[6.6,32.2],[8.7,36.0],[9.0,40.8],[6.8,44.1],[3.3,45.0],[-.2,43.8],[-2.5,40.8],[-5.2,37.0],[-3.6,33.2],[.5,34.0],[4.3,37.3],[3.2,41.0]]);
     addRoamingAnimal(garden, true, [[-9.6, -29.2], [-9.5, -34], [-10.2, -38], [-10.7, -33]], { eyeColor: 0x4da3ff });
     campusVisitors(garden);
@@ -3336,7 +3376,7 @@ function createGallery(THREE) {
         else material.opacity = userData.nightOpacity * nightStrength;
       }
       for (const { glowBody } of lamps) glowBody.material.emissiveIntensity = lerp(.25, 1.65, nightStrength);
-      for (const { light, intensity } of siteLights) light.intensity = intensity * lerp(.2, 1, nightStrength);
+      for (const entry of siteLights) entry.currentIntensity = entry.intensity * lerp(.2, 1, nightStrength);
       renderer.shadowMap.needsUpdate = true;
     };
     lightingTransition = undefined;
@@ -3751,9 +3791,7 @@ function createGallery(THREE) {
     roomGroup = parent;
     visitors = gardenVisitors;
     for (const route of [
-      [{x:-32,z:36,pause:2},{x:-36.3,z:29.2,pause:5},{x:-42.4,z:25.7,pause:.2},{x:-42.4,z:15.2,pause:3}],
       [{x:27.2,z:-24.9,pause:.3},{x:39,z:-24.9,pause:2},{x:42.25,z:-17.0,pause:.4},{x:42.25,z:5.6,pause:2}],
-      [{x:1.8,z:53.7,pause:1},{x:1.8,z:39.3,pause:.4},{x:2.0,z:19.25,pause:7},{x:2.9,z:34.6,pause:.4}],
       [{x:17.4,z:-30.2,pause:1},{...weatherStationPoint(0, 6),pause:1},{...weatherStationPoint(0, .4),pause:9},{...weatherStationPoint(0, 2.7),pause:5}],
     ]) addVisitor(gardenVisitors.length % 4, route, 1);
     gardenVisitors.forEach((visitor) => {
@@ -3761,6 +3799,33 @@ function createGallery(THREE) {
       visitor.group.position.y = groundLevel(visitor.group.position.x,visitor.group.position.z) - .025;
       visitor.regularRoute = visitor.route;
     });
+  }
+
+  function seatPlazaVisitor(index, x, z, yaw) {
+    const visitor = addVisitor(index, [{ x, z, pause: 0 }, { x, z: z + 1, pause: 0 }], index);
+    gardenVisitors.pop();
+    const { group, arms, legs } = visitor;
+    group.position.set(x + .78 * Math.cos(yaw), .51 - .87 * group.scale.y, z - .78 * Math.sin(yaw));
+    group.rotation.y = yaw;
+    for (const leg of legs) {
+      leg.rotation.x = -Math.PI / 2;
+      // Reposition the lower leg and shoe beneath a bent knee.
+      const knee = new THREE.Group();
+      knee.position.y = -.39;
+      knee.rotation.x = Math.PI / 2;
+      leg.add(knee);
+      for (const shoe of leg.children.filter(child => child.position.y < -.7)) {
+        shoe.position.y += .39;
+        knee.add(shoe);
+      }
+      const trousers = leg.children.find(child => child.geometry?.type === "CylinderGeometry");
+      if (trousers) {
+        trousers.scale.y = .5;
+        trousers.position.y = -.20;
+        cylinder(.052, .045, .38, trousers.material.color.getHex(), knee).position.y = -.19;
+      }
+    }
+    for (const arm of arms) arm.rotation.x = -.36;
   }
 
   function buildInstrumentModels(parent) {
@@ -4434,9 +4499,6 @@ function createGallery(THREE) {
     runningChild(parent,0,0xc64b44,[
       {x:-2.65,z:28.7,pause:.34},{x:2.58,z:27.65,pause:.05},
       {x:2.74,z:35.8,pause:.39},{x:-2.94,z:35.3,pause:.10}]);
-    runningChild(parent,1,0x61b57a,[
-      {x:2.80,z:36.12,pause:.19},{x:-2.25,z:36.35,pause:.23},
-      {x:-3.12,z:27.47,pause:.13},{x:2.62,z:27.95,pause:.21}]);
     sorbetero(parent);
   }
 
@@ -4652,7 +4714,7 @@ function createGallery(THREE) {
       });
     }
 
-    for(let index=0;index<48;index++) {
+    for(let index=0;index<42;index++) {
       const category=groups[index%4 < 2 ? index%4 : 2];
       const colors=palette[category];
       addLantern(colors[Math.floor(rng()*colors.length)],index);
@@ -5653,12 +5715,25 @@ function createGallery(THREE) {
   pitch = .065;
   setTimeOfDay("night");
   buildStaticBatches();
+  batchStaticBoxes(atriumRoot);
+  syncGalleryLighting(undefined);
   for (const { light, range } of siteLights) light.getWorldPosition(range.center);
+  // Keep the visible light count fixed while doors reveal or hide gallery geometry.
+  // Three.js specializes its material shaders to the number of lights in the scene.
+  const galleryLightMounts = [];
+  for (const wing of wings) {
+    wing.exhibits.traverse(light => {
+      if (light.isPointLight) galleryLightMounts.push({ light, mount: light.parent, offset: light.position.clone() });
+    });
+  }
+  for (const { light } of galleryLightMounts) scene.attach(light);
   function updateView() {
     camera.rotation.set(pitch, yaw, 0);
     camera.updateMatrixWorld();
     viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    syncVisibleSiteLights();
+    for (const { light, range, currentIntensity } of siteLights) {
+      light.intensity = viewFrustum.intersectsSphere(range) ? currentIntensity : 0;
+    }
     syncWingVisibility();
   }
   async function prepareGraphics(onTexturesReady) {
@@ -5673,7 +5748,30 @@ function createGallery(THREE) {
     await waitForPreparation(Promise.all(entranceTextures));
     onTexturesReady();
     updateView();
+    // Compile the gallery material variants under the welcome screen, before any doorway reveals them.
+    for (const wing of wings) wing.exhibits.visible = true;
     await waitForPreparation(renderer.compileAsync(scene, camera).catch(() => {}));
+    // Prime the lobby and the busiest rooms at a tiny viewport. This uploads their
+    // geometry and sign textures without drawing a full-resolution hidden frame.
+    const start = camera.position.clone();
+    const startYaw = yaw;
+    const preparationViews = [undefined, ...wings.filter(wing =>
+      ["newsletter", "rs-maps"].includes(rooms[wing.index].id))];
+    for (const wing of preparationViews) {
+      await new Promise(resolve => window.setTimeout(resolve, 0));
+      renderer.setViewport(0, 0, 8, 8);
+      renderer.setScissor(0, 0, 8, 8);
+      renderer.setScissorTest(true);
+      camera.position.copy(wing ? wingPoint(wing, 0, 1.67, -1.8) : new THREE.Vector3(0, 1.67, 10));
+      yaw = wing ? -wing.side * Math.PI / 2 : 0;
+      updateView();
+      if (wing) wing.exhibits.visible = true;
+      renderer.render(scene, camera);
+    }
+    renderer.setScissorTest(false);
+    resize();
+    camera.position.copy(start);
+    yaw = startYaw;
     updateView();
     renderer.render(scene, camera);
   }
@@ -5698,6 +5796,7 @@ function createGallery(THREE) {
     updateView();
     streamWingTextures(now);
     for (const update of galleryAnimations) update(clock.elapsedTime);
+    for (const { light, mount, offset } of galleryLightMounts) mount.localToWorld(light.position.copy(offset));
     if (!modalOpen()) {
       if (inView(0, 2, 0, 25)) animateVisitors(dt, lobbyVisitors, true);
       if (inView(0, 2, -34, 47)) animateVisitors(dt, gardenVisitors, true);
