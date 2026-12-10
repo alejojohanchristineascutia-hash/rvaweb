@@ -666,7 +666,7 @@ function createGallery(THREE) {
     } else {
       box(w + .085, h + .085, .017, 0, 0, .053, 0xe1d4b7, mount);
     }
-    const sheet = addMesh(new THREE.PlaneGeometry(w, h), 0xc7bba6, mount);
+    const sheet = addMesh(new THREE.PlaneGeometry(w, h), 0xc7bba6, mount, antiqueWood);
     sheet.position.z = antiqueWood ? .096 : .065;
     if (detail?.crop) {
       const [u,v,spanU,spanV] = detail.crop;
@@ -1781,7 +1781,7 @@ function createGallery(THREE) {
     const plots = layout === "plots";
     const w = photo ? 2.84 : salon ? [2.65, 2.02, 2.41][index % 3] : plots ? 2.62 : 2.55;
     const h = photo ? 2.11 : salon ? 2.10 : plots ? 1.90 : 1.86;
-    const y = salon ? (index % 2 ? 1.72 : 3.28) : 2.18;
+    const y = salon ? (index % 2 ? 2.08 : 3.28) : 2.18;
     const mount = displayMount(side * (width / 2 - (photo ? .43 : .30)), y, z, -side * Math.PI / 2);
     const bayW = photo ? 3.20 : plots ? 2.88 : 2.95;
     const bayH = photo ? 2.92 : 2.82;
@@ -1807,14 +1807,18 @@ function createGallery(THREE) {
     addWingViewpoint(wing, item, side * (width / 2 - 1.25), z, wing.side * side > 0 ? 0 : Math.PI);
   }
 
-  function artworkWallLamp(side, z) {
-    const mount = displayMount(side * (width / 2 - .18), 2.45, z, -side * Math.PI / 2);
+  function artworkWallLamp(side, z, y, pointsUp) {
+    const mount = displayMount(side * (width / 2 - .18), y, z, -side * Math.PI / 2);
     box(.25, .37, .055, 0, 0, -.10, 0x493327, mount);
     box(.055, .18, .10, 0, -.035, -.005, 0xb28b54, mount);
     const shade = addMesh(new THREE.ConeGeometry(.16, .20, 10), 0xe6d6b6, mount, true);
-    shade.position.set(0, .085, .12);
+    shade.position.set(0, pointsUp ? -.085 : .085, .12);
+    if (pointsUp) shade.rotation.z = Math.PI;
     const bulb = addMesh(new THREE.SphereGeometry(.065, 10, 8), 0xffdf9c, mount, true);
-    bulb.position.set(0, -.035, .16);
+    bulb.position.set(0, pointsUp ? -.035 : .035, .16);
+    const artworkLight = new THREE.PointLight(0xffd28a, 1.25, 3.0, 2);
+    artworkLight.position.set(0, pointsUp ? -.035 : .035, .18);
+    mount.add(artworkLight);
   }
 
   function freestandingPhotoPanel(frontItems, backItems, z, look) {
@@ -2065,16 +2069,18 @@ function createGallery(THREE) {
       // Center each piece in a wall bay between the decorative pilasters.
       const bayCenters = [-3.425, -7.575, -11.725, -15.875];
       for (const side of [-1, 1]) {
-        const exhibits = sideItems.filter((_, index) => index % 2 === Number(side > 0));
+        const wallName = side < 0 ? "left" : "right";
+        const exhibits = sideItems.filter(item => item.wall === wallName);
         const centers = exhibits.length > bayCenters.length
           ? exhibits.map((_, lane) => THREE.MathUtils.lerp(bayCenters[0], bayCenters.at(-1), lane / (exhibits.length - 1)))
           : bayCenters;
         exhibits.forEach((item, lane) => {
           wallExhibit(wing, item, side, centers[lane], wing.layout, lane, look);
         });
-        for (let lane = 0; lane < exhibits.length - 1; lane++) {
-          artworkWallLamp(side, (centers[lane] + centers[lane + 1]) / 2);
-        }
+        exhibits.forEach((_, lane) => {
+          const pointsUp = lane % 2 === 0;
+          artworkWallLamp(side, centers[lane], pointsUp ? 1.82 : 3.42, pointsUp);
+        });
       }
       return;
     }
