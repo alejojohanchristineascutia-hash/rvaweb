@@ -10,62 +10,82 @@ export default {
       "title": "Desmos Dewpoint",
       "folder": "Artworks",
       "aspect": 2.015135135135135,
-      "url": "./artworks/01%20Artworks/01%20Desmos%20Dewpoint.jpg"
+      "url": "./artworks/01%20Artworks/01%20Desmos%20Dewpoint.jpg",
+      "description": "A different take on art using math equations such as linear, parabolic, and the equations of the conic sections to create a pin design inspired by BS Meteorology's mascot Dewpoint D. Posa.",
+      "artist": "Jethro Pandes"
     },
     {
-      "title": "Unnamed 6",
+      "title": "Echoes of the Sky",
       "folder": "Artworks",
-      "aspect": 0.8152173913043478,
-      "url": "./artworks/01%20Artworks/02%20Unnamed_6.png"
+      "aspect": 1.7777777777777777,
+      "url": "./artworks/01%20Artworks/02%20Echoes%20of%20the%20Sky.jpg",
+      "wall": "right",
+      "description": "Inspired by the game sky: children of the sky. The poster I made tries to envoke the feeling of calm and peace and that nothing in life necessarily needs to be rushed. It also reflects the the current state of me while making it - is to be level headed.",
+      "artist": "Matt Braceno"
     },
     {
-      "title": "BU BeyoU",
+      "title": "Manong Robert",
       "folder": "Artworks",
-      "aspect": 0.75,
-      "url": "./artworks/01%20Artworks/03%20BU_BeyoU.png"
+      "aspect": 0.7411458333333333,
+      "url": "./artworks/01%20Artworks/03%20Manong%20Robert.jpeg",
+      "wall": "left",
+      "description": "A portrait of the famous Robert Downey Jr. in his notable Iron Man/Tony Stark role in Marvel Projects.",
+      "artist": "Grace Dometita"
     },
     {
-      "title": "Kokomi",
-      "folder": "Artworks",
-      "aspect": 1.617693522906793,
-      "url": "./artworks/01%20Artworks/04%20Kokomi.png"
-    },
-    {
-      "title": "Unnamed 2",
+      "title": "Saranggola",
       "folder": "Artworks",
       "aspect": 1.0,
-      "url": "./artworks/01%20Artworks/05%20Unnamed_2.png"
+      "url": "./artworks/01%20Artworks/04%20Sarrangola.jpg",
+      "wall": "right",
+      "description": "Inspired by the poem Saranggola of John Marvin Marfil. This artwork of mine, made for Scientia, portrays a child's simple joy of flying a kite beneath the night sky. It reflects the quiet beauty of hope and patience, reminding us that some things are worth waiting for.",
+      "artist": "Johan Christine Alejo"
     },
     {
-      "title": "Unnamed 4",
+      "title": "I'll Stay Here Awhile",
       "folder": "Artworks",
-      "aspect": 0.75,
-      "url": "./artworks/01%20Artworks/06%20Unnamed_4.png"
+      "aspect": 1.3333333333333333,
+      "url": "./artworks/01%20Artworks/05%20I'll%20stay%20here%20awhile.jpg",
+      "wall": "left",
+      "description": "Sometimes it's good to take a step back and choose peace, not for anyone else, but for yourself. It's okay to be alone, it's okay to choose yourself every once in awhile.",
+      "artist": "Ma. Valerie Borlasa"
+    },
+    {
+      "title": "Novel Culicidae (N. Cul-22)",
+      "folder": "Artworks",
+      "aspect": 1.35331905781585,
+      "url": "./artworks/01%20Artworks/06%20Novel%20Culicidae%20(N.%20Cul-22).png",
+      "wall": "right",
+      "description": "From the name itself, Novel Culicidae is a new imaginary GMO from a specie of Mosquitoes (Culicidae) called Aedes egyptis--one of the common mosquitoes in the Philippines during rainy days that brings many different diseases. Although it has the same features as a normal mosquito (eg. 7 days lifespan), it also has other features that is best to prevent diseases brought by Aedes egyptis'. This project was made during our physical and life science way back SHS.",
+      "artist": "Johan Christine Alejo"
+    },
+    {
+      "title": "Ravenclaw Legacy",
+      "folder": "Artworks",
+      "aspect": 1.0,
+      "url": "./artworks/01%20Artworks/07%20Ravenclaw%20Legacy.jpg",
+      "wall": "left",
+      "description": "As the name suggest, it is from the famous series harry potter, specifically, Hogwarts Legacy. It is a rendition of a character in the series that reminds of strong sense companionship, intellect, and great importance to the story. Also a bandwagon of the character \"Malfoid\".",
+      "artist": "Matt Braceno"
     },
     {
       "title": "Twice As Warm",
       "folder": "Artworks",
       "aspect": 0.706984667802385,
-      "url": "./artworks/01%20Artworks/07%20Twice%20As%20Warm.png"
+      "url": "./artworks/01%20Artworks/08%20Twice%20As%20Warm.jpg",
+      "wall": "right",
+      "description": "Sometimes the loss of a beloved pet can lead to grief, but through that is also the joy of knowing that somewhere out there, they're living their best life in peace. The thought of it giving warmth to oneself, twice as warm as when they were there.\n\nThe love of a pet transcends even through death, and grief is just love with nowhere else to go.",
+      "artist": "Hann Mikhaela Sodsod"
     },
     {
-      "title": "Unnamed 3",
+      "title": "BU BeyoU",
       "folder": "Artworks",
-      "aspect": 2.2222222222222223,
-      "url": "./artworks/01%20Artworks/08%20Unnamed_3.png"
+      "aspect": 0.75,
+      "url": "./artworks/01%20Artworks/09%20BU_BeyoU.jpg",
+      "wall": "left",
+      "description": "The Bicol University female uniform: pencil skirt edition (featuring BS Meteorology's own mascot: Dewpoint D. Posa) following an online trend of the artist drawing a self-portrait of themselves in their school uniform.",
+      "artist": "Hann Mikhaela Sodsod"
     },
-    {
-      "title": "SLPRSD 2 Hann",
-      "folder": "Artworks",
-      "aspect": 1.0,
-      "url": "./artworks/01%20Artworks/09%20SLPRSD_2_Hann.png"
-    },
-    {
-      "title": "Unnamed 1",
-      "folder": "Artworks",
-      "aspect": 1.2794117647058822,
-      "url": "./artworks/01%20Artworks/10%20Unnamed_1.png"
-    }
   ],
   furnish({ room, depth, width, floorMat, galleryBench, box, sphere, cone, markFixture, THREE, roomGroup, document }) {
     const rugWidth = 8.7, rugDepth = 10.1, rugZ = -depth / 2;
@@ -82,10 +102,10 @@ export default {
     rugStripe(.035, rugDepth - .46, rugWidth / 2 - .31, rugZ, rugGold, .032);
     galleryBench(0, -depth + 4.20, 3.15);
 
-    function textMaterial(text, plaque = false) {
+    function textMaterial(text, plaque = false, aspect = plaque ? 2.8 : 1.25) {
       const canvas = document.createElement("canvas");
-      canvas.width = 512;
-      canvas.height = plaque ? 192 : 384;
+      canvas.width = 768;
+      canvas.height = Math.max(96, Math.round(canvas.width / aspect));
       const pen = canvas.getContext("2d");
       if (plaque) {
         pen.fillStyle = "#493327";
@@ -124,25 +144,33 @@ export default {
       return new THREE.MeshBasicMaterial({ map: texture, transparent: !plaque,
         side: THREE.DoubleSide, toneMapped: false });
     }
-    const descriptionMaterial = room.items.length ? textMaterial("Add artwork description here") : null;
     const plaqueMaterials = new Map();
     const materialForTitle = (title) => {
-      if (!plaqueMaterials.has(title)) plaqueMaterials.set(title, textMaterial(title, true));
+      if (!plaqueMaterials.has(title)) plaqueMaterials.set(title, textMaterial(title, true, 2.8));
       return plaqueMaterials.get(title);
     };
+    const textMaterials = new Map();
+    const materialForText = (text, aspect) => {
+      const key = `${text}|${aspect.toFixed(3)}`;
+      if (!textMaterials.has(key)) textMaterials.set(key, textMaterial(text, false, aspect));
+      return textMaterials.get(key);
+    };
     function addPanelText(panel, face, item, panelWidth) {
-      const description = new THREE.Mesh(new THREE.PlaneGeometry(panelWidth - .28, .78), descriptionMaterial);
-      description.position.set(0, 1.43, face * .045);
-      if (face < 0) { description.rotation.y = Math.PI; description.scale.x = -1; }
-      panel.add(description);
-      const namePlaque = new THREE.Mesh(new THREE.PlaneGeometry(panelWidth - .28, .30), materialForTitle(item.title));
-      namePlaque.position.set(0, .57, face * .09);
-      if (face < 0) { namePlaque.rotation.y = Math.PI; namePlaque.scale.x = -1; }
-      panel.add(namePlaque);
+      const addText = (text, y, height, material) => {
+        const label = new THREE.Mesh(new THREE.PlaneGeometry(panelWidth - .28, height), material);
+        label.position.set(0, y, face * .09);
+        if (face < 0) label.rotation.y = Math.PI;
+        panel.add(label);
+      };
+      const description = item.description || "Description of artwork";
+      const artist = item.artist || "Artist name";
+      addText(item.title, 2.02, .30, materialForTitle(item.title));
+      addText(description, 1.31, .66, materialForText(description, (panelWidth - .28) / .66));
+      addText(artist, .65, .28, materialForTitle(artist));
     }
 
     // Solid folding panels carry a description above a title plaque on both sides.
-    function foldingDivider(count, x, z, panelWidth, rotation = 0) {
+    function foldingDivider(count, x, z, panelWidth, rotation = 0, faceItems = [[], []]) {
       const screen = new THREE.Group();
       screen.position.set(x, 0, z);
       screen.rotation.y = rotation;
@@ -184,15 +212,23 @@ export default {
           const foot = box(.22, .10, .34, side * (panelWidth / 2 - .052), .055, 0, darkWood, panel);
           foot.rotation.y = side * .12;
         }
-        if (room.items.length) {
-          addPanelText(panel, 1, room.items[index % room.items.length], panelWidth);
-          addPanelText(panel, -1, room.items[(index + count) % room.items.length], panelWidth);
-        }
+        const frontItem = faceItems[0]?.[index];
+        const backItem = faceItems[1]?.[index];
+        if (frontItem) addPanelText(panel, 1, frontItem, panelWidth);
+        if (backItem) addPanelText(panel, -1, backItem, panelWidth);
       }
-      markFixture(x, z, count * panelWidth + .45, 2.75);
+      markFixture(x, z, count * panelWidth + .45, 1.25);
     }
-    foldingDivider(3, -1.62, -7.0, 1.12, -.06);
-    foldingDivider(4, 1.65, -11.9, .98, .08);
+    const firstScreenItems = [
+      [room.items[1], room.items[2], room.items[3]],
+      [room.items[6], null, room.items[4]],
+    ];
+    const secondScreenItems = [
+      [room.items[0], null, room.items[5]],
+      [room.items[8], null, room.items[7]],
+    ];
+    foldingDivider(3, -1.62, -7.0, 1.12, -.06, firstScreenItems);
+    foldingDivider(4, 1.65, -11.9, .98, .08, secondScreenItems);
 
     // Keep the geometric study at the front-right edge, clear of the wall art.
     const cube = box(1.08, 1.08, 1.08, width / 2 - 1.12, .55, -.82, 0x9b7655);
